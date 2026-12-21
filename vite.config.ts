@@ -16,8 +16,8 @@ export default defineConfig({
         name: 'Partner Ledger',
         short_name: 'Partner',
         description: 'Track partner hands, monthly contributions, the pot and every draw.',
-        theme_color: '#000000',
-        background_color: '#000000',
+        theme_color: '#0e3b2c',
+        background_color: '#ffffff',
         display: 'standalone',
         start_url: '.',
         scope: '.',
@@ -28,8 +28,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Latin font files only; the other subsets (Cyrillic, Vietnamese…) load on demand if ever needed.
-        globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-*.woff2'],
+        // The basic Latin font file only; the other subsets load on demand if ever needed.
+        globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-standard-*.woff2'],
       },
     }),
   ],

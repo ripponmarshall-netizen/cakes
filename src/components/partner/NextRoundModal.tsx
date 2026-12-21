@@ -6,6 +6,7 @@ import { useToast } from '../ui/Toast'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input } from '../ui/Input'
+import { Note } from '../ui/Note'
 import type { PartnerCtx } from './shared'
 
 /** Starts a new partner with the same settings and the current members. This one is left as it is. */
@@ -39,7 +40,7 @@ export function NextRoundModal({ ctx, open, onClose, onCreated }: { ctx: Partner
       open={open}
       onClose={onClose}
       title="Start the next round"
-      subtitle={`Same settings, same ${plural(summary.members.length, 'member')}`}
+      subtitle={`Same settings and the same ${plural(summary.members.length, 'member')}`}
       footer={
         <div className="flex gap-2.5">
           <Button variant="secondary" className="flex-1" onClick={onClose}>
@@ -51,18 +52,18 @@ export function NextRoundModal({ ctx, open, onClose, onCreated }: { ctx: Partner
         </div>
       }
     >
-      <form id="next-round-form" onSubmit={submit} className="space-y-4 pb-2">
+      <form id="next-round-form" onSubmit={submit} className="space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
         </Field>
         <Field label="First month starts" hint="Defaults to the day after this round’s last month.">
           <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
         </Field>
-        <div className="rounded-2xl bg-ink-50 px-4 py-3 text-sm leading-relaxed text-ink-600 ring-1 ring-inset ring-line-soft">
+        <Note>
           Copies the hand ({formatMoney(partner.hand_amount)}), length ({plural(partner.term_months, 'month')}), fee, payment details and
-          notes, and everyone still in this round with their hands ({formatHands(summary.totalHands)}). Payments, draws and the draw
-          order start fresh — use <strong>Draw lots</strong> once it’s set up. This round stays as it is.
-        </div>
+          notes, and everyone still in this round with their hands ({formatHands(summary.totalHands)}). Payments, draws and the draw order
+          start fresh. This round stays as it is.
+        </Note>
       </form>
     </Modal>
   )

@@ -23,26 +23,20 @@ export function ExportModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: boo
 
   return (
     <Modal open={open} onClose={onClose} title="Export" subtitle="CSV files open in Excel, Google Sheets or Numbers.">
-      <div className="space-y-2">
+      <ul className="rows">
         {options.map((o) => (
-          <button
-            key={o.title}
-            type="button"
-            onClick={o.run}
-            className="group flex w-full items-center gap-3.5 rounded-2xl bg-ink-50 p-4 text-left ring-1 ring-inset ring-line tap tap-soft hover:ring-ink-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/70"
-          >
-            <span className="hero flex h-11 w-11 shrink-0 items-center justify-center !rounded-2xl text-accent-600">
-              <Icon name="file" size={18} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-ink-900">{o.title}</span>
-              <span className="block text-xs text-ink-500">{o.body}</span>
-            </span>
-            <Icon name="download" size={17} className="shrink-0 text-ink-300 transition group-hover:text-accent-600" />
-          </button>
+          <li key={o.title}>
+            <button type="button" onClick={o.run} className="tap flex w-full items-center gap-4 py-4 text-left hover:bg-ink-50">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-ink-900">{o.title}</span>
+                <span className="block text-[14px] text-ink-500">{o.body}</span>
+              </span>
+              <Icon name="download" size={20} className="shrink-0 text-ink-500" />
+            </button>
+          </li>
         ))}
-      </div>
-      <p className="mt-4 pb-2 text-xs text-ink-400">For a backup of every partner at once, use “Back up everything” on the home screen.</p>
+      </ul>
+      <p className="mt-4 text-[13px] text-ink-500">To back up every partner at once, use “Download a backup of everything” on the home screen.</p>
     </Modal>
   )
 }

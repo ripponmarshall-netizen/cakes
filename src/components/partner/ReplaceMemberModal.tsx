@@ -7,7 +7,7 @@ import { useToast } from '../ui/Toast'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input, MoneyInput, Segmented } from '../ui/Input'
-import { Icon } from '../ui/Icon'
+import { Note } from '../ui/Note'
 import { MethodPicker } from './MethodPicker'
 import { scheduleOrder } from '../../lib/calc'
 import { useLast } from '../../hooks/usePresence'
@@ -95,19 +95,19 @@ export function ReplaceMemberModal({
       open={!!liveM}
       onClose={onClose}
       title={`Replace ${old.name}`}
-      subtitle={`${formatHands(m.hands)} · paid in ${formatMoney(m.paid)}`}
+      subtitle={`${formatHands(m.hands)}, paid in ${formatMoney(m.paid)}`}
       footer={
         <div className="flex gap-2.5">
           <Button variant="secondary" className="flex-1" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form="replace-form" className="flex-1" loading={saving} disabled={!valid}>
-            <Icon name="swap" size={16} /> Replace
+            Replace
           </Button>
         </div>
       }
     >
-      <form id="replace-form" onSubmit={submit} className="space-y-4 pb-2">
+      <form id="replace-form" onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <Field label="New member">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required maxLength={80} autoFocus />
@@ -130,22 +130,21 @@ export function ReplaceMemberModal({
         </Field>
 
         {mode === 'buyout' ? (
-          <p className="rounded-2xl bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900 ring-1 ring-inset ring-sky-200/60">
+          <Note>
             {name.trim() || 'The new member'} pays {old.name} back privately. The {formatMoney(m.paid)} already paid
-            {hasDrawn && <> and the {formatMoney(m.received)} already drawn</>} carry over to the new member, who continues
-            at {formatMoney(m.monthlyDue)} a month in the same draw position.
-          </p>
+            {hasDrawn && <> and the {formatMoney(m.received)} already drawn</>} carry over to the new member, who continues at{' '}
+            {formatMoney(m.monthlyDue)} a month in the same place in the draw order.
+          </Note>
         ) : hasDrawn ? (
-          <p className="flex items-start gap-2 rounded-2xl bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-900 ring-1 ring-inset ring-rose-200/70">
-            <Icon name="alert" size={16} className="mt-px shrink-0" />
-            {old.name} has already drawn, so a refund doesn’t make sense. Use a buy-out — the new member takes on what’s still owed.
-          </p>
+          <Note tone="red">
+            {old.name} has already drawn, so there’s nothing to refund. Choose “They buy the hand”: the new member takes on what’s still owed.
+          </Note>
         ) : (
           <>
-            <p className="rounded-2xl bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900 ring-1 ring-inset ring-sky-200/60">
-              {old.name} gets money back from the pot. {name.trim() || 'The new member'} starts from month 1 and must catch up (
+            <Note>
+              {old.name} gets money back from the pot. {name.trim() || 'The new member'} starts from month 1 and has to catch up (
               {formatMoney(m.dueToDate)} due so far).
-            </p>
+            </Note>
             <Field label="Refund to old member" hint={`They paid in ${formatMoney(m.paid)}. Enter 0 if you’ll settle it later.`}>
               <MoneyInput value={refund} onChange={(e) => setRefund(e.target.value)} />
             </Field>
@@ -156,7 +155,6 @@ export function ReplaceMemberModal({
         <Field label="Date of change">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </Field>
-
       </form>
     </Modal>
   )

@@ -42,8 +42,8 @@ tests in `calc.test.ts` (`npm test`).
 
 ## Features
 
-- **Home dashboard** — across every partner: cash in the pots, owed now, money
-  at risk, fees earned and to come, draws due this week, and who's behind.
+- **Home dashboard** — across every partner: cash in hand, owed now, money at
+  risk, your fees, the draws to pay, and who's behind.
 - **Payments** — month-by-month checklist. *Mark paid* in one tap (with
   **Undo** and a WhatsApp **receipt** on the confirmation), *Mark all paid*,
   or record part payments with method (cash / bank transfer / Lynk / other),
@@ -51,9 +51,10 @@ tests in `calc.test.ts` (`npm test`).
   WhatsApp nudge for anyone unpaid.
 - **Members** — whole or half hands, what they've paid, behind/ahead, what
   they'll receive, draw months, and an **at-risk** flag once they've drawn.
-- **Draws** — the full schedule, with shared half-hand slots. Tap a month to
-  **move a draw to any open position** (or use the arrows), *Draw lots* to
-  shuffle the unpaid draws, *Pay* to record a payout (fee pre-filled). If the
+- **Draws** — the full schedule, with shared half-hand slots. *Reorder* turns on
+  arrows to swap neighbours; tap a name there to **move a draw to any open
+  position**, or *Draw lots* to shuffle the unpaid ones. *Pay out* records a
+  payout (fee pre-filled). If the
   member is behind you're warned and can **take the arrears out of the draw**
   — the draw and the arrears are saved together, in one transaction.
 - **No deleting money** — payments and payouts are *voided* with a reason, not
@@ -86,8 +87,8 @@ tests in `calc.test.ts` (`npm test`).
   connection records it once.
 - **Next round** — when a cycle ends, start the next one with the same
   members and settings in one step.
-- **Bankers** — tap your initials (top right) to add or remove co-bankers by
-  email.
+- **Account** — tap your initials (top right) for light or dark, to add or
+  remove co-bankers by email, and to sign out.
 - **Several partners** side by side, each with its own settings.
 - **Realtime sync** between bankers' devices.
 

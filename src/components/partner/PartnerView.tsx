@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePartnerData } from '../../hooks/usePartnerData'
-import { summarizePartner, toCents, type DrawShare } from '../../lib/calc'
-import { formatDate, formatHands, formatMoney, formatMoneyShort, periodLabel, timeAgo } from '../../lib/format'
-import { Button, IconButton } from '../ui/Button'
+import { summarizePartner, type DrawShare } from '../../lib/calc'
+import { formatDate, formatHands, formatMoney, periodLabel, plural, timeAgo } from '../../lib/format'
+import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon, type IconName } from '../ui/Icon'
 import { Segmented } from '../ui/Input'
 import { AnimatedMoney } from '../ui/AnimatedMoney'
+import { CycleRing } from '../ui/CycleRing'
+import { LoadError } from '../ui/LoadError'
+import { Note } from '../ui/Note'
 import { PageSkeleton } from '../ui/Skeleton'
+import { cycleSegments } from '../../lib/ring'
 import { PartnerForm } from './PartnerForm'
 import { PaymentsTab } from './PaymentsTab'
 import { MembersTab } from './MembersTab'
@@ -18,13 +22,13 @@ import { HistoryModal } from './HistoryModal'
 import { ExportModal } from './ExportModal'
 import { CashCountModal } from './CashCountModal'
 import { NextRoundModal } from './NextRoundModal'
-import { Avatar, type PartnerCtx } from './shared'
+import { CoverStat, SectionHead, type PartnerCtx } from './shared'
 
 type Tab = 'payments' | 'draws' | 'members'
 
 export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; onGone: () => void; onOpen: (id: string) => void }) {
   const data = usePartnerData(partnerId)
-  const { partner, members, contributions, payouts, reminders, cashCounts, loading, error, refresh } = data
+  const { partner, members, contributions, payouts, reminders, cashCounts, ready, error, refresh } = data
   const [tab, setTab] = useState<Tab | null>(null)
   const [editing, setEditing] = useState(false)
   const [paying, setPaying] = useState<DrawShare | null>(null)
@@ -47,11 +51,12 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
     }
   }, [name])
 
-  if (loading && !partner) return <PageSkeleton />
+  // Without every payment and draw, members would show as unpaid when they aren't.
+  if (!ready) return error ? <LoadError message={error} retry={refresh} /> : <PageSkeleton />
   if (!partner || !summary) {
     return (
-      <EmptyState icon="alert" title={error ? 'Couldn’t load this partner' : 'Partner not found'} action={<Button onClick={onGone}>Back to partners</Button>}>
-        {error ?? 'It may have been deleted.'}
+      <EmptyState title="Partner not found" action={<Button onClick={onGone}>Back to partners</Button>}>
+        It may have been deleted.
       </EmptyState>
     )
   }
@@ -62,7 +67,6 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
   const next = summary.nextDraw
   const nextShares = next ? next.shares.filter((s) => !s.payout) : []
   const behindCount = summary.members.filter((m) => m.behind > 0).length
-  const progress = Math.max(0, Math.min(1, summary.rawPeriod / partner.term_months))
   // Counted in draw slots (two half hands share one), matching the Draws tab.
   const drawsDone = summary.schedule.filter((s) => s.done).length
   const lastCount = cashCounts.reduce<(typeof cashCounts)[number] | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null)
@@ -72,182 +76,136 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
 
   function openTab(t: Tab) {
     setTab(t)
-    // If the tab bar is pinned under the header, bring the new tab's top into view.
-    const el = tabBar.current
+    // If the tab bar is pinned under the header, bring the new tab's top into
+    // view. Measured on its column: a pinned bar reports where it's pinned.
+    const el = tabBar.current?.parentElement
     if (!el) return
     const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 64
-    if (el.getBoundingClientRect().top <= header + 8) {
-      window.scrollTo({ top: el.offsetTop - header, behavior: 'smooth' })
-    }
+    const top = el.getBoundingClientRect().top
+    if (top < header) window.scrollTo({ top: window.scrollY + top - header, behavior: 'instant' })
   }
 
   return (
     // On an iPad in landscape: the partner's summary on the left, the tabs beside it.
-    <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-6 lg:space-y-0">
-      <div className="view space-y-4">
-        {/* Hero */}
-        <section className="hero p-5 sm:p-6">
-          <span key={toCents(summary.pot)} className="sheen" aria-hidden />
-          <div className="relative flex items-center justify-between gap-3">
-            <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-[13px] font-medium text-accent-600">
-              {status === 'active' && (
-                <>
-                  <span className="relative flex h-1.5 w-1.5 shrink-0">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-500 opacity-60" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent-600" />
-                  </span>
-                  Month {period} of {partner.term_months} · {periodLabel(partner.start_date, period)}
-                </>
-              )}
-              {status === 'upcoming' && <>Starts {formatDate(partner.start_date)}</>}
-              {status === 'complete' && <>Cycle finished</>}
-            </span>
-            <IconButton label="Partner settings" onClick={() => setEditing(true)} className="-mr-1">
-              <Icon name="settings" size={19} />
-            </IconButton>
+    <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-14">
+      <div>
+        {error && (
+          <Note tone="gold" className="mb-5">
+            Showing the copy saved on this phone. {error}
+          </Note>
+        )}
+        <section className="cover p-5 sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 pt-0.5">
+              <h1 className="title break-words text-[23px] !text-white">{partner.name}</h1>
+              <p className="num mt-2 text-[14px] leading-[1.45] text-white/75">
+                {status === 'active' && periodLabel(partner.start_date, period)}
+                {status === 'upcoming' && <>Starts {formatDate(partner.start_date)}</>}
+                {status === 'complete' && 'Cycle finished'}
+                <br />
+                {formatHands(summary.totalHands)} at {formatMoney(terms.hand)}
+              </p>
+            </div>
+            <CycleRing cover segments={cycleSegments(partner, summary)} size={104} stroke={12}>
+              <span className="sr-only">
+                Month {period} of {partner.term_months}
+              </span>
+              <span className="fig text-[25px] text-white">{status === 'upcoming' ? partner.term_months : period}</span>
+              <span className="num mt-1 text-[12px] text-white/70">{status === 'upcoming' ? 'months' : `of ${partner.term_months}`}</span>
+            </CycleRing>
           </div>
 
-          <div className="relative mt-4">
-            <h1 className="font-display text-[1.5rem] font-semibold leading-tight text-ink-900 sm:text-[1.75rem]">{partner.name}</h1>
-            <p className="num mt-1 text-[13px] text-ink-500">
-              {formatMoney(terms.hand)} a hand · {formatHands(summary.totalHands)} · {partner.term_months} months
-            </p>
-          </div>
+          <p className="mt-6 text-[15px] text-white/75">In the pot</p>
+          {/* Scales down on narrow phones, so a seven-figure pot stays inside the cover. */}
+          <AnimatedMoney value={summary.pot} className="mt-1.5 block text-[clamp(32px,11.2vw,48px)] leading-none text-white" />
+          <p className="num mt-3 text-[14px] text-white/75">
+            {summary.pot < 0
+              ? 'More has gone out than came in. Check for a missing payment or a draw paid early.'
+              : summary.behind > 0
+                ? `Should be ${formatMoney(summary.potIfPaidUp)}, with ${formatMoney(summary.behind)} still owed`
+                : status === 'upcoming'
+                  ? 'Nothing due yet'
+                  : 'Everyone is paid up'}
+          </p>
 
-          <div className="relative mt-5">
-            <p className="text-[13px] font-medium text-ink-500">In the pot now</p>
-            {/* Scales down on narrow phones, so a seven-figure pot stays inside the card. */}
-            <AnimatedMoney value={summary.pot} from={0} duration={900} className="mt-1 block text-[clamp(28px,9vw,40px)] font-bold leading-none text-ink-900" />
-            <p className="num mt-2.5 text-[13px] text-ink-500">
-              {summary.pot < 0 ? (
-                <span className="inline-flex items-start gap-1.5 font-semibold text-rose-600">
-                  <Icon name="alert" size={14} className="mt-0.5 shrink-0" /> More has gone out than came in — check for a missing
-                  payment or a draw paid early
-                </span>
-              ) : summary.behind > 0 ? (
-                <>
-                  Should be <span className="font-semibold text-ink-900">{formatMoney(summary.potIfPaidUp)}</span> · {formatMoney(summary.behind)} still owed
-                </>
-              ) : status === 'upcoming' ? (
-                <>Nothing due yet</>
-              ) : (
-                <span className="inline-flex items-center gap-1.5">
-                  <Icon name="check" size={14} className="text-brand-600" /> Everyone is paid up
-                </span>
-              )}
-            </p>
-          </div>
-
-          <div className="relative mt-5 h-1 overflow-hidden rounded-full bg-accent-500/15" aria-hidden>
-            <div className="h-full origin-left animate-grow-x rounded-full bg-accent-600 transition-[width] duration-1000 ease-out" style={{ width: `${progress * 100}%` }} />
-          </div>
-
-          <div className="relative mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-            <HeroStat label="Collected" value={summary.collected} sub={`of ${formatMoney(summary.dueToDate)}`} subShort={`of ${formatMoneyShort(summary.dueToDate)}`} />
-            <HeroStat label="Paid out" value={summary.paidOutNet} sub={`${drawsDone} of ${summary.schedule.length} draws`} subShort={`${drawsDone}/${summary.schedule.length} draws`} />
-            <HeroStat label="Fees" value={summary.feesEarned} sub={`of ${formatMoney(summary.feesProjected)}`} subShort={`of ${formatMoneyShort(summary.feesProjected)}`} />
+          <div className="mt-6 grid grid-cols-[repeat(3,auto)] justify-between gap-4 border-t border-white/20 pt-4">
+            <CoverStat label="Collected" value={summary.collected} />
+            <CoverStat label="Paid out" value={summary.paidOutNet} sub={plural(drawsDone, 'draw')} />
+            <CoverStat label="Your fees" value={summary.feesEarned} sub={summary.feesProjected > summary.feesEarned ? `of ${formatMoney(summary.feesProjected)}` : undefined} />
           </div>
         </section>
 
-        {/* Actions */}
-        <div className="grid grid-cols-4 gap-2">
-          <ActionButton icon="message" label="Remind" badge={behindCount || undefined} onClick={() => setPanel('remind')} />
-          <ActionButton icon="coins" label="Count" onClick={() => setPanel('count')} />
-          <ActionButton icon="download" label="Export" onClick={() => setPanel('export')} />
-          <ActionButton icon="clock" label="History" onClick={() => setPanel('history')} />
+        <div className="mt-3 grid grid-cols-5">
+          <Tool icon="message" label="Remind" count={behindCount} onClick={() => setPanel('remind')} />
+          <Tool icon="coins" label="Count" onClick={() => setPanel('count')} />
+          <Tool icon="clock" label="History" onClick={() => setPanel('history')} />
+          <Tool icon="download" label="Export" onClick={() => setPanel('export')} />
+          <Tool icon="settings" label="Settings" onClick={() => setEditing(true)} />
         </div>
-        {lastCount && (
-          <p className="-mt-2 px-1 text-xs text-ink-500">
-            Cash last counted {timeAgo(lastCount.created_at)}:{' '}
-            {lastGap === 0 ? (
-              <span className="font-semibold text-brand-700">matched</span>
-            ) : (
-              <span className={`mono font-semibold ${lastGap < 0 ? 'text-rose-600' : 'text-sky-700'}`}>
-                {formatMoney(Math.abs(lastGap))} {lastGap < 0 ? 'short' : 'over'}
-              </span>
+
+        {(nearEnd || summary.exposure > 0 || lastCount) && (
+          <ul className="rows mt-4">
+            {nearEnd && (
+              <Notice
+                title={status === 'complete' ? 'This round is finished' : 'Last month of this round'}
+                body="Start the next one with the same members and settings."
+                onClick={() => setPanel('next')}
+              />
             )}
-          </p>
+            {/* Money at risk: members who have drawn more than they've paid in. */}
+            {summary.exposure > 0 && (
+              <Notice
+                title={`${formatMoney(summary.exposure)} at risk`}
+                bad={summary.atRisk > 0}
+                body={
+                  summary.atRisk > 0
+                    ? `Still to come from members who already drew. ${summary.atRisk} of them ${summary.atRisk === 1 ? 'is' : 'are'} behind now.`
+                    : 'Still to come from members who already drew. All of them are up to date.'
+                }
+                onClick={() => openTab('members')}
+              />
+            )}
+            {lastCount && (
+              <Notice
+                title={lastGap === 0 ? 'Cash matched the ledger' : `Cash was ${formatMoney(Math.abs(lastGap))} ${lastGap < 0 ? 'short' : 'over'}`}
+                bad={lastGap < 0}
+                body={`Last counted ${timeAgo(lastCount.created_at)}.`}
+                onClick={() => setPanel('count')}
+              />
+            )}
+          </ul>
         )}
 
-        {nearEnd && (
-          <button
-            type="button"
-            onClick={() => setPanel('next')}
-            className="tap tap-soft flex w-full items-center gap-3 rounded-3xl bg-accent-50 p-4 text-left text-accent-900 ring-1 ring-inset ring-accent-500/25"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-100 text-accent-700">
-              <Icon name="sparkle" size={18} />
-            </span>
-            <span className="min-w-0 flex-1 text-sm leading-relaxed">
-              <strong>{status === 'complete' ? 'This round is finished.' : 'Last month of this round.'}</strong> Start the next one with the same
-              members and settings.
-            </span>
-            <Icon name="chevron-right" size={18} className="shrink-0 opacity-50" />
-          </button>
-        )}
-
-        {/* Money at risk: members who have drawn more than they've paid in. */}
-        {summary.exposure > 0 && (
-          <button
-            type="button"
-            onClick={() => openTab('members')}
-            className={`tap tap-soft flex w-full items-start gap-3 rounded-3xl p-4 text-left ring-1 ring-inset ${
-              summary.atRisk > 0 ? 'bg-rose-50 text-rose-900 ring-rose-200/80' : 'bg-amber-50 text-amber-900 ring-amber-200/80'
-            }`}
-          >
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${summary.atRisk > 0 ? 'bg-rose-100' : 'bg-amber-100'}`}>
-              <Icon name="shield" size={18} />
-            </span>
-            <span className="min-w-0 flex-1 text-sm leading-relaxed">
-              <strong className="num">{formatMoney(summary.exposure)} at risk</strong> — members who already drew still owe that much.
-              {summary.atRisk > 0 && (
-                <>
-                  {' '}
-                  <strong>{summary.atRisk}</strong> of them {summary.atRisk === 1 ? 'is' : 'are'} behind right now.
-                </>
-              )}
-            </span>
-            <Icon name="chevron-right" size={18} className="mt-2 shrink-0 opacity-50" />
-          </button>
-        )}
-
-        {/* Next draw */}
         {next && nextShares.length > 0 && (
-          <section className="card relative overflow-hidden p-[18px]">
-            <div className="absolute inset-y-0 left-0 w-1 bg-accent-600" aria-hidden />
-            <div className="flex items-center justify-between gap-3">
-              <p className="flex items-center gap-1.5 text-[15px] font-semibold text-ink-900">
-                <Icon name="gift" size={15} className="text-accent-600" /> Next draw
-              </p>
-              <span className="text-xs font-semibold text-ink-500">
-                {periodLabel(partner.start_date, next.period)}
-                {next.period < summary.rawPeriod && <span className="text-rose-600"> · overdue</span>}
-                {next.half && next.shares.length > 1 && <span> · shared</span>}
-              </span>
-            </div>
-            <ul className="mt-3 space-y-3">
+          <section className="mt-8">
+            <SectionHead
+              title="Next draw"
+              right={
+                next.period < summary.rawPeriod ? (
+                  <span className="text-rose-600">Overdue since {periodLabel(partner.start_date, next.period)}</span>
+                ) : (
+                  periodLabel(partner.start_date, next.period)
+                )
+              }
+            />
+            <ul className="rows">
               {nextShares.map((share) => {
                 const m = summary.members.find((x) => x.member.id === share.memberId)
                 if (!m) return null
                 return (
-                  <li key={share.memberId} className="flex items-center gap-3">
-                    <Avatar name={m.member.name} id={m.member.id} />
+                  <li key={`${share.memberId}-${share.handNo}`} className="flex items-center gap-4 py-3.5">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14.5px] font-semibold text-ink-900">
+                      <p className="font-medium text-ink-900">
                         {m.member.name}
-                        {share.half ? (
-                          <span className="font-medium text-ink-400"> · ½ hand</span>
-                        ) : (
-                          m.hands > 1 && <span className="font-medium text-ink-400"> · hand {share.handNo}</span>
-                        )}
+                        {share.half ? <span className="font-normal text-ink-500">, ½ hand</span> : m.hands > 1 && <span className="font-normal text-ink-500">, hand {share.handNo}</span>}
                       </p>
-                      <p className="num text-[13px] text-ink-500">
-                        gets <strong className="text-brand-700">{formatMoney(share.net)}</strong>
+                      <p className="num mt-0.5 text-[14px] text-ink-500">
+                        <span className="font-semibold text-ink-900">{formatMoney(share.net)}</span>
                         {share.fee > 0 && <> after {formatMoney(share.fee)} fee</>}
-                        {m.behind > 0 && <span className="font-semibold text-rose-600"> · owes {formatMoney(m.behind)}</span>}
                       </p>
+                      {m.behind > 0 && <p className="num text-[14px] text-rose-600">Owes {formatMoney(m.behind)}</p>}
                     </div>
-                    <Button variant="accent" size="sm" onClick={() => setPaying(share)}>
+                    <Button variant="accent" size="sm" onClick={() => setPaying(share)} aria-label={`Pay out ${m.member.name}`}>
                       Pay out
                     </Button>
                   </li>
@@ -258,33 +216,31 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
         )}
       </div>
 
-      <div className="view space-y-4">
-        {/* Tabs */}
-        {/* Pinned under the header; the page fades out above the capsule rather than showing sharp through the gap. */}
-        <div ref={tabBar} className="sticky top-[var(--header-h,4rem)] z-20 -mx-4 bg-gradient-to-b from-canvas from-30% to-transparent px-4 py-2.5 sm:-mx-6 sm:px-6">
+      <div className="mt-9 lg:mt-0">
+        <div ref={tabBar} className="sticky top-[var(--header-h,3.5rem)] z-20 -mx-5 border-b border-line-soft bg-canvas px-5 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
           <Segmented
             size="lg"
             label="Partner sections"
             value={activeTab}
             onChange={openTab}
             options={[
-              { value: 'payments', label: 'Payments', icon: 'wallet' },
-              { value: 'draws', label: 'Draws', icon: 'gift' },
-              { value: 'members', label: 'Members', icon: 'users' },
+              { value: 'payments', label: 'Payments' },
+              { value: 'draws', label: 'Draws' },
+              { value: 'members', label: 'Members' },
             ]}
           />
         </div>
 
-        <div key={activeTab} className="animate-rise">
+        <div key={activeTab} className="animate-fade pt-5">
           {activeTab === 'payments' && <PaymentsTab ctx={ctx} onAddMembers={() => openTab('members')} />}
           {activeTab === 'members' && <MembersTab ctx={ctx} />}
           {activeTab === 'draws' && <DrawsTab ctx={ctx} onPay={setPaying} />}
         </div>
 
         {partner.notes && (
-          <section className="rounded-3xl bg-surface/60 p-4 ring-1 ring-inset ring-line-soft">
-            <p className="eyebrow mb-1.5">Notes</p>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-ink-600">{partner.notes}</p>
+          <section className="mt-9">
+            <SectionHead title="Notes" />
+            <p className="whitespace-pre-line text-ink-600">{partner.notes}</p>
           </section>
         )}
       </div>
@@ -314,37 +270,35 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
   )
 }
 
-function ActionButton({ icon, label, badge, onClick }: { icon: IconName; label: string; badge?: number; onClick: () => void }) {
+function Tool({ icon, label, count = 0, onClick }: { icon: IconName; label: string; count?: number; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={badge ? `${label} (${badge} behind)` : undefined}
-      className="card group relative flex flex-col items-center justify-center gap-1 py-3 text-[12.5px] font-semibold text-ink-700 tap hover:text-ink-900 hover:ring-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/70 sm:flex-row sm:gap-2 sm:py-3.5 sm:text-[13px]"
+      aria-label={count ? `${label}: ${count} behind` : undefined}
+      className="tap flex h-16 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium text-ink-700 hover:bg-ink-50 hover:text-ink-900"
     >
-      <Icon name={icon} size={17} className="text-ink-400 transition group-hover:text-accent-600" />
+      <span className="relative">
+        <Icon name={icon} size={21} />
+        {count > 0 && (
+          <span className="num absolute -right-3 -top-2 min-w-[17px] rounded-full bg-rose-600 px-1 text-center text-[11px] font-semibold leading-[17px] text-canvas">{count}</span>
+        )}
+      </span>
       {label}
-      {badge !== undefined && (
-        // Keyed by the count, so it pops when it changes.
-        <span key={badge} className="num absolute -right-1 -top-1 min-w-[1.3rem] animate-pop rounded-full bg-rose-500 px-1.5 text-center text-[11px] font-bold leading-[1.3rem] text-white ring-2 ring-canvas">
-          {badge}
-        </span>
-      )}
     </button>
   )
 }
 
-function HeroStat({ label, value, sub, subShort }: { label: string; value: number; sub: string; subShort?: string }) {
+function Notice({ title, body, bad, onClick }: { title: string; body: string; bad?: boolean; onClick: () => void }) {
   return (
-    <div className="min-w-0 rounded-2xl bg-surface/70 px-2 py-2.5 ring-1 ring-inset ring-accent-500/15 sm:px-3.5">
-      <p className="truncate text-xs font-medium text-ink-500">{label}</p>
-      {/* The narrowest phones get short amounts (J$710k) rather than cut-off ones. */}
-      <AnimatedMoney value={value} className="mt-0.5 block truncate text-[13.5px] font-semibold text-ink-900 max-[359px]:hidden sm:text-lg" />
-      <span className="mono mt-0.5 block truncate text-[13.5px] font-semibold text-ink-900 min-[360px]:hidden">{formatMoneyShort(value)}</span>
-      <p className="num truncate text-[10.5px] tracking-tight text-ink-400 sm:text-[11px] sm:tracking-normal">
-        <span className={subShort ? 'max-[359px]:hidden' : ''}>{sub}</span>
-        {subShort && <span className="min-[360px]:hidden">{subShort}</span>}
-      </p>
-    </div>
+    <li>
+      <button type="button" onClick={onClick} className="tap flex w-full items-center gap-4 py-3.5 text-left hover:bg-ink-50">
+        <span className="num min-w-0 flex-1">
+          <span className={`block font-semibold ${bad ? 'text-rose-600' : 'text-ink-900'}`}>{title}</span>
+          <span className="mt-0.5 block text-[14px] text-ink-500">{body}</span>
+        </span>
+        <Icon name="chevron-right" size={18} className="shrink-0 text-ink-300" />
+      </button>
+    </li>
   )
 }

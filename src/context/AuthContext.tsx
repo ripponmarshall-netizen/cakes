@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { clearCache } from '../lib/cache'
+import { clearCache, readCache, writeCache } from '../lib/cache'
 import { outbox } from '../lib/outbox'
-import { supabase } from '../lib/supabase'
+import { storedSession, supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 
 interface SignUpArgs {
@@ -23,18 +23,23 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
+  const [session, setSession] = useState<Session | null>(storedSession)
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !storedSession())
 
   useEffect(() => {
+    // "No session" also comes back when the token has run out and there's no
+    // signal to renew it. The stored sign-in is still good then, so the saved
+    // ledger stays open; it's renewed once the connection is back.
+    const accept = (next: Session | null) => setSession(next ?? storedSession())
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+      accept(data.session)
       setLoading(false)
     })
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession)
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'SIGNED_OUT') setSession(null)
+      else accept(next)
     })
 
     return () => sub.subscription.unsubscribe()
@@ -53,13 +58,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     let active = true
+    // The saved copy, so the banker's name still signs messages offline.
+    setProfile(readCache<Profile>(`profile:${userId}`))
     supabase
       .from('profiles')
       .select('*')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data }) => {
-        if (active) setProfile(data as Profile | null)
+        if (!active || !data) return
+        setProfile(data as Profile)
+        writeCache(`profile:${userId}`, data)
       })
     return () => {
       active = false

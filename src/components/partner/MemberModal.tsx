@@ -13,10 +13,11 @@ import { Button, LinkButton } from '../ui/Button'
 import { Field, Input, Textarea } from '../ui/Input'
 import { Icon } from '../ui/Icon'
 import { Badge } from '../ui/Badge'
-import { RiskBadge, StandingBadge } from './MembersTab'
+import { Note } from '../ui/Note'
+import { StandingBadge } from './MembersTab'
 import { StatementModal } from './StatementModal'
 import { ReplaceMemberModal } from './ReplaceMemberModal'
-import { Stat, lastReminded, type PartnerCtx } from './shared'
+import { Line, SectionHead, lastReminded, type PartnerCtx } from './shared'
 
 /** Add a member (summary = null) or view / edit one. */
 export function MemberModal({
@@ -126,7 +127,7 @@ export function MemberModal({
   const formId = `member-form-${member?.id ?? 'new'}`
 
   const form = (
-    <form id={formId} onSubmit={save} className="space-y-4 pb-2">
+    <form id={formId} onSubmit={save} className="space-y-4">
       <Field label="Name">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required maxLength={80} autoFocus={!member} />
       </Field>
@@ -134,9 +135,9 @@ export function MemberModal({
         label="Hands"
         hint={
           handsN <= 0 ? undefined : !halfSteps ? (
-            <span className="font-semibold text-rose-600">Whole or half hands only</span>
+            <span className="font-medium text-rose-600">Whole or half hands only</span>
           ) : handsN > 50 ? (
-            <span className="font-semibold text-rose-600">Up to 50 hands</span>
+            <span className="font-medium text-rose-600">Up to 50 hands</span>
           ) : (
             `${formatMoney(partner.hand_amount * handsN)} a month`
           )
@@ -144,7 +145,7 @@ export function MemberModal({
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input type="number" inputMode="decimal" min={0.5} max={50} step={0.5} value={hands} onChange={(e) => setHands(e.target.value)} className="num font-semibold" required />
-          <span role="group" aria-label="Quick pick" className="flex gap-0.5 rounded-xl bg-ink-50 p-[3px] ring-1 ring-inset ring-line">
+          <span role="group" aria-label="Quick pick" className="flex rounded-xl bg-ink-100 p-1">
             {['0.5', '1', '1.5', '2'].map((h) => (
               <button
                 key={h}
@@ -152,8 +153,8 @@ export function MemberModal({
                 onClick={() => setHands(h)}
                 aria-label={formatHands(Number(h))}
                 aria-pressed={Number(hands) === Number(h)}
-                className={`min-w-[2.5rem] rounded-lg px-2 text-sm font-semibold transition duration-200 ${
-                  Number(hands) === Number(h) ? 'bg-ink-900 text-canvas' : 'text-ink-500 hover:text-ink-800'
+                className={`tap num min-w-[2.6rem] rounded-lg px-2 text-[14px] font-semibold ${
+                  Number(hands) === Number(h) ? 'bg-knob text-ink-900 shadow-thumb' : 'text-ink-500 hover:text-ink-900'
                 }`}
               >
                 {formatHands(Number(h)).split(' ')[0]}
@@ -168,17 +169,11 @@ export function MemberModal({
       <Field label="Notes (optional)">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Wants to draw in December…" />
       </Field>
-      {handsChangeNote && (
-        <p className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200/70">
-          <Icon name="alert" size={16} className="mt-px shrink-0" />
-          <span>{handsChangeNote}</span>
-        </p>
-      )}
+      {handsChangeNote && <Note tone="gold">{handsChangeNote}</Note>}
       {handsN % 1 !== 0 && halfSteps && (
-        <p className="flex items-start gap-2.5 rounded-2xl bg-sky-50 px-3.5 py-3 text-xs leading-relaxed text-sky-900 ring-1 ring-inset ring-sky-200/60">
-          <Icon name="info" size={16} className="mt-px shrink-0" />
-          A half hand pays {formatMoney(partner.hand_amount / 2)} a month and shares one draw with another half hand — each gets half.
-        </p>
+        <Note>
+          A half hand pays {formatMoney(partner.hand_amount / 2)} a month and shares one draw with another half hand. Each gets half.
+        </Note>
       )}
     </form>
   )
@@ -220,37 +215,20 @@ export function MemberModal({
   const reminded = lastReminded(ctx.reminders, member.id)
 
   const detailFooter = (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button variant="secondary" onClick={() => setShowStatement(true)}>
-          <Icon name="file" size={16} /> Statement
-        </Button>
-        <LinkButton
-          href={remindHref}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => s.behind > 0 && logMessage(partner.id, member.id, 'reminder')}
-          variant={s.behind > 0 ? 'primary' : 'secondary'}
-          title={hasPhone ? undefined : 'No usable phone number — WhatsApp will ask who to send it to'}
-        >
-          <Icon name="message" size={16} /> {s.behind > 0 ? 'Remind' : 'Message'}
-        </LinkButton>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-          <Icon name="settings" size={15} /> Edit
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>
-          <Icon name="swap" size={15} /> Replace
-        </Button>
-        {removable ? (
-          <Button variant="ghost" size="sm" onClick={remove} className="text-rose-600 hover:bg-rose-50 hover:text-rose-700">
-            <Icon name="trash" size={15} /> Remove
-          </Button>
-        ) : (
-          <span className="w-20" aria-hidden />
-        )}
-      </div>
+    <div className="grid grid-cols-2 gap-2.5">
+      <Button variant="secondary" onClick={() => setShowStatement(true)}>
+        Statement
+      </Button>
+      <LinkButton
+        href={remindHref}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => s.behind > 0 && logMessage(partner.id, member.id, 'reminder')}
+        variant={s.behind > 0 ? 'primary' : 'secondary'}
+        title={hasPhone ? undefined : 'No usable phone number. WhatsApp will ask who to send it to.'}
+      >
+        <Icon name="message" size={18} /> {s.behind > 0 ? 'Remind' : 'Message'}
+      </LinkButton>
     </div>
   )
 
@@ -260,89 +238,62 @@ export function MemberModal({
         open={open}
         onClose={onClose}
         title={editing ? `Edit ${member.name}` : member.name}
-        subtitle={editing ? partner.name : <>{formatHands(s.hands)} · {formatMoney(s.monthlyDue)} a month</>}
+        subtitle={editing ? partner.name : `${formatHands(s.hands)}, ${formatMoney(s.monthlyDue)} a month`}
         footer={editing ? formFooter : detailFooter}
       >
         {editing ? (
           form
         ) : (
-          <div key="detail" className="animate-fade pb-2">
-            <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div key="detail" className="animate-fade">
+            <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <StandingBadge m={s} />
-              <RiskBadge m={s} />
+              {s.behind > 0 && <span className="text-[14px] text-ink-500">{reminded ? `Reminded ${timeAgo(reminded)}` : 'Not reminded yet'}</span>}
               {member.phone && (
-                <a
-                  href={`tel:${member.phone}`}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-ink-700 underline underline-offset-[3px] transition hover:text-ink-900"
-                >
-                  <Icon name="phone" size={12} /> {member.phone}
+                <a href={`tel:${member.phone}`} className="num tap inline-flex min-h-[1.75rem] items-center gap-1.5 text-[14px] font-medium text-ink-700 underline decoration-ink-300 underline-offset-4 hover:text-ink-900">
+                  <Icon name="phone" size={15} /> {member.phone}
                 </a>
               )}
             </div>
 
-            {s.behind > 0 && (
-              <p className="-mt-2 mb-4 px-1 text-xs text-ink-500">{reminded ? <>Last reminded {timeAgo(reminded)}</> : 'Not reminded yet'}</p>
-            )}
-
             {s.risk && (
-              <p
-                className={`mb-4 flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs leading-relaxed ring-1 ring-inset ${
-                  s.risk === 'high' ? 'bg-rose-50 text-rose-900 ring-rose-200/70' : 'bg-amber-50 text-amber-900 ring-amber-200/70'
-                }`}
-              >
-                <Icon name="shield" size={16} className="mt-px shrink-0" />
-                <span>
-                  Has drawn {formatMoney(s.receivedGross)} but paid in {formatMoney(s.paid)}. If they stop paying, the group is short{' '}
-                  <strong className="num">{formatMoney(s.exposure)}</strong>.
-                  {s.risk === 'high' && owedMonths.length > 0 && <> Already behind for {monthsLabel(owedMonths).toLowerCase()}.</>}
-                </span>
-              </p>
+              <Note tone={s.risk === 'high' ? 'red' : 'gold'} className="mb-5">
+                Drew {formatMoney(s.receivedGross)} but has paid in {formatMoney(s.paid)}. If they stop paying, the group is short{' '}
+                {formatMoney(s.exposure)}.
+                {s.risk === 'high' && owedMonths.length > 0 && <> Already behind for {monthsLabel(owedMonths).toLowerCase()}.</>}
+              </Note>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <Stat label="Paid in" value={formatMoney(s.paid)} sub={`of ${formatMoney(s.dueToDate)} due so far`} tone={s.behind > 0 ? 'bad' : 'default'} />
-              <Stat label="Still to pay" value={formatMoney(s.stillToPay)} sub={`of ${formatMoney(s.termTotal)} total`} />
-              <Stat
+            <dl className="rows">
+              <Line label="Paid in" value={formatMoney(s.paid)} sub={`of ${formatMoney(s.dueToDate)} due so far`} tone={s.behind > 0 ? 'bad' : undefined} />
+              <Line label="Still to pay" value={formatMoney(s.stillToPay)} sub={`of ${formatMoney(s.termTotal)} in total`} />
+              <Line
                 label="Gets in total"
                 value={formatMoney(s.entitlementNet)}
-                tone="good"
-                sub={s.entitlementFees > 0 ? `${formatMoney(s.entitlementGross)} − ${formatMoney(s.entitlementFees)} fee` : undefined}
+                sub={s.entitlementFees > 0 ? `after ${formatMoney(s.entitlementFees)} fee` : undefined}
               />
-              <Stat label="Received" value={formatMoney(s.received)} sub={`${formatMoney(s.toReceive)} to come`} />
-            </div>
+              <Line label="Received" value={formatMoney(s.received)} sub={s.toReceive > 0 ? `${formatMoney(s.toReceive)} to come` : undefined} tone={s.received > 0 ? 'good' : undefined} />
+            </dl>
 
-            <p className="eyebrow mb-2 mt-6 px-1">Draws</p>
-            <ul className="divide-y divide-line-soft rounded-2xl ring-1 ring-inset ring-line">
+            <SectionHead title={s.shares.length === 1 ? 'Their draw' : 'Their draws'} className="mt-7" />
+            <ul className="rows num">
               {s.shares.map((slot) => {
                 const overdue = !slot.payout && slot.period < ctx.summary.rawPeriod
                 const thisMonth = !slot.payout && slot.period === ctx.summary.rawPeriod
                 return (
-                  <li key={`${slot.slotIndex}-${slot.handNo}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                    <span className="flex items-center gap-2.5 font-semibold text-ink-800">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                          slot.payout ? 'bg-brand-50 text-brand-600' : overdue ? 'bg-rose-50 text-rose-500' : 'bg-accent-50 text-accent-600'
-                        }`}
-                      >
-                        <Icon name={slot.payout ? 'check' : 'gift'} size={15} />
-                      </span>
-                      <span>
-                        {periodLabel(partner.start_date, slot.period)}
-                        <span className="block text-xs font-normal text-ink-400">
-                          Month {slot.period}
-                          {slot.half && <> · ½ hand</>}
-                        </span>
+                  <li key={`${slot.slotIndex}-${slot.handNo}`} className="flex items-baseline justify-between gap-4 py-3">
+                    <span>
+                      <span className="block font-medium text-ink-900">{periodLabel(partner.start_date, slot.period)}</span>
+                      <span className="block text-[14px] text-ink-500">
+                        Month {slot.period}
+                        {slot.half && ', ½ hand'}
                       </span>
                     </span>
-                    {slot.payout ? (
-                      <Badge tone="green">
-                        <Icon name="check" size={11} /> {formatMoney(slot.payout.net)} · {formatShortDate(slot.payout.paid_on)}
+                    <span className="text-right">
+                      <span className="block font-medium text-ink-900">{formatMoney(slot.payout ? slot.payout.net : slot.net)}</span>
+                      <Badge tone={slot.payout ? 'green' : overdue ? 'red' : thisMonth ? 'gold' : 'gray'}>
+                        {slot.payout ? `Paid ${formatShortDate(slot.payout.paid_on)}` : overdue ? 'Overdue' : thisMonth ? 'This month' : 'To come'}
                       </Badge>
-                    ) : (
-                      <Badge tone={overdue ? 'red' : thisMonth ? 'accent' : 'gray'}>
-                        {overdue ? 'Overdue' : `${formatMoney(slot.net)} · ${thisMonth ? 'this month' : 'upcoming'}`}
-                      </Badge>
-                    )}
+                    </span>
                   </li>
                 )
               })}
@@ -350,10 +301,24 @@ export function MemberModal({
 
             {member.notes && (
               <>
-                <p className="eyebrow mb-2 mt-6 px-1">Notes</p>
-                <p className="whitespace-pre-line rounded-2xl bg-ink-50 px-4 py-3 text-sm leading-relaxed text-ink-600">{member.notes}</p>
+                <SectionHead title="Notes" className="mt-7" />
+                <p className="whitespace-pre-line border-t border-line-soft pt-3 text-ink-600">{member.notes}</p>
               </>
             )}
+
+            <div className="mt-7 flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
+                Replace
+              </Button>
+              {removable && (
+                <Button variant="ghost" size="sm" onClick={remove} className="!text-rose-600">
+                  Remove
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </Modal>

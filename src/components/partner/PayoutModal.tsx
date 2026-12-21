@@ -9,11 +9,11 @@ import { useToast } from '../ui/Toast'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input, MoneyInput } from '../ui/Input'
-import { Icon } from '../ui/Icon'
+import { Note } from '../ui/Note'
 import { AnimatedMoney } from '../ui/AnimatedMoney'
 import { MethodPicker } from './MethodPicker'
 import { lastMethod, rememberMethod } from './ContributionModal'
-import type { PartnerCtx } from './shared'
+import { Line, type PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 /**
@@ -54,6 +54,8 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
   )
 
   if (!share) return null
+  // Another banker may have paid this draw while the sheet was open.
+  const alreadyPaid = !!liveShare && summary.schedule.some((s) => s.shares.some((x) => x.memberId === share.memberId && x.handNo === share.handNo && x.payout))
   const member = members.find((m) => m.id === share.memberId)
   if (!member) return null
 
@@ -80,7 +82,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!valid || !share || !member) return
+    if (!valid || !liveShare || alreadyPaid || !share || !member) return
     // One transaction on the server: the draw and the arrears taken out of it
     // are saved together or not at all, and a retry can't save them twice.
     const handed = handOverC / 100
@@ -125,62 +127,57 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
     if (msg) toast(msg.text, msg.tone)
   }
 
-  const handLabel = share.half ? ' · ½ hand' : Number(member.hands) > 1 ? ` · hand ${share.handNo}` : ''
+  const handLabel = share.half ? ', ½ hand' : Number(member.hands) > 1 ? `, hand ${share.handNo}` : ''
 
   return (
     <Modal
       open={!!liveShare}
       onClose={onClose}
       title={`Pay out ${member.name}`}
-      subtitle={`Month ${share.period} · ${periodLabel(partner.start_date, share.period)}${handLabel}`}
+      subtitle={`${periodLabel(partner.start_date, share.period)} draw${handLabel}`}
       footer={
         <div className="flex gap-2.5">
           <Button variant="secondary" className="flex-1" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="payout-form" variant="accent" className="flex-1" disabled={!valid}>
+          <Button type="submit" form="payout-form" variant="accent" className="flex-1" disabled={!valid || alreadyPaid}>
             Record payout
           </Button>
         </div>
       }
     >
-      <form id="payout-form" onSubmit={submit} className="space-y-4 pb-2">
+      <form id="payout-form" onSubmit={submit} className="space-y-4">
+        {alreadyPaid && <Note tone="gold">This draw has just been paid by another banker. Nothing more to do here.</Note>}
+
         {/* What they walk away with */}
-        <div className="hero !rounded-3xl p-[18px]">
-          <span key={handOverC} className="sheen" aria-hidden />
-          <p className="relative text-[13px] font-medium text-accent-600">{member.name} receives</p>
-          <AnimatedMoney value={handOverC / 100} duration={350} className="relative mt-1 block text-[clamp(26px,8.6vw,34px)] font-bold leading-tight text-ink-900" />
-          <div className="num relative mt-3 space-y-0.5 border-t border-accent-500/20 pt-3 text-[13px] text-ink-500">
-            <Line label="Draw" value={formatMoney(grossN)} />
-            {feeN > 0 && <Line label="Banker fee" value={`− ${formatMoney(feeN)}`} />}
-            {deductC > 0 && <Line label="Arrears taken out" value={`− ${formatMoney(deductC / 100)}`} />}
-          </div>
+        <div>
+          <p className="text-[14px] text-ink-500">{member.name} receives</p>
+          <AnimatedMoney value={handOverC / 100} className="mt-1 block text-[clamp(30px,10vw,38px)] leading-none text-ink-900" />
+          {(feeN > 0 || deductC > 0) && (
+            <dl className="rows mt-4">
+              <Line label="Draw" value={formatMoney(grossN)} />
+              {feeN > 0 && <Line label="Banker fee" value={`−${formatMoney(feeN)}`} />}
+              {deductC > 0 && <Line label="Owed, taken out" value={`−${formatMoney(deductC / 100)}`} />}
+            </dl>
+          )}
         </div>
 
         {owedC > 0 && (
-          <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-inset ring-rose-200/70">
-            <p className="flex items-start gap-2.5 leading-relaxed">
-              <Icon name="alert" size={17} className="mt-0.5 shrink-0 text-rose-500" />
-              <span>
-                <strong>{member.name}</strong> is behind <strong className="num">{formatMoney(owedC / 100)}</strong> (
-                {monthsLabel(arrears.map((a) => a.period)).toLowerCase()}). Once they draw, anything unpaid is money the group can lose.
-              </span>
-            </p>
-            <label className="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl bg-surface/70 px-3 py-2.5 font-semibold ring-1 ring-inset ring-rose-200/60">
-              <input type="checkbox" checked={deduct} onChange={(e) => setDeduct(e.target.checked)} className="h-4 w-4 rounded accent-accent-600" />
+          <Note tone="red">
+            {member.name} is behind {formatMoney(owedC / 100)} ({monthsLabel(arrears.map((a) => a.period)).toLowerCase()}). After the draw, anything
+            unpaid is money the group can lose.
+            <label className="mt-1 flex min-h-[2.75rem] cursor-pointer items-center gap-2.5 font-semibold">
+              <input type="checkbox" checked={deduct} onChange={(e) => setDeduct(e.target.checked)} className="tick h-[18px] w-[18px]" />
               Take it out of this draw
             </label>
-          </div>
+          </Note>
         )}
 
-        {short > 0 && (
-          <p className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200/70">
-            <Icon name="alert" size={16} className="mt-px shrink-0" />
-            <span>
-              The pot only holds <strong className="num">{formatMoney(summary.pot)}</strong> — {formatMoney(short)} short of this draw.
-              {summary.behind > 0 && <> Members owe {formatMoney(summary.behind)}.</>}
-            </span>
-          </p>
+        {short > 0 && !alreadyPaid && (
+          <Note tone="gold">
+            The pot holds {formatMoney(summary.pot)}, which is {formatMoney(short)} short of this draw.
+            {summary.behind > 0 && <> Members owe {formatMoney(summary.behind)}.</>}
+          </Note>
         )}
 
         <div className="grid grid-cols-2 gap-3">
@@ -191,7 +188,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
             <MoneyInput value={fee} onChange={(e) => setFee(e.target.value)} />
           </Field>
         </div>
-        {!valid && grossN > 0 && <p className="-mt-2 text-xs font-semibold text-rose-600">The fee can’t be more than the draw.</p>}
+        {!valid && grossN > 0 && <p className="-mt-2 text-[13px] font-medium text-rose-600">The fee can’t be more than the draw.</p>}
 
         <MethodPicker method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
         <div className="grid grid-cols-2 gap-3">
@@ -204,14 +201,5 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
         </div>
       </form>
     </Modal>
-  )
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <span>{label}</span>
-      <span>{value}</span>
-    </div>
   )
 }

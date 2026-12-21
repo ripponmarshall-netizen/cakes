@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { summarizePartner } from '../lib/calc'
+import { friendlyError } from '../lib/errors'
 import type { Contribution, Member, Partner, Payout } from '../lib/types'
 import { StatementView } from './partner/StatementView'
 import { Logo } from './Logo'
 import { Button } from './ui/Button'
 import { Icon } from './ui/Icon'
+import { LoadError } from './ui/LoadError'
 import { Skeleton } from './ui/Skeleton'
 import { PrintRoot } from './ui/PrintRoot'
 
@@ -25,19 +27,32 @@ const noVoid = { voided_at: null, voided_by: null, void_reason: null }
  */
 export function PublicStatement({ token }: { token: string }) {
   const [data, setData] = useState<StatementPayload | null | undefined>(undefined)
+  // The request failed (no signal, server down): not the same as a link that's been reset.
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
+    setError(null)
+    if (!token) return setData(null)
     supabase.rpc('member_statement', { p_token: token }).then(({ data, error }) => {
       if (!active) return
-      if (error) setError(error.message)
-      setData((data as StatementPayload | null) ?? null)
+      // A mistyped token isn't a uuid; the database refuses it, and trying again won't help.
+      if (error && error.code !== '22P02') return setError(friendlyError(error.message))
+      setData(error ? null : ((data as StatementPayload | null) ?? null))
     })
     return () => {
       active = false
     }
-  }, [token])
+  }, [token, attempt])
+
+  // Try again by itself once the signal is back.
+  useEffect(() => {
+    if (!error) return
+    const retry = () => setAttempt((n) => n + 1)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [error])
 
   const view = useMemo(() => {
     if (!data) return null
@@ -56,39 +71,36 @@ export function PublicStatement({ token }: { token: string }) {
   }, [data])
 
   return (
-    <div className="min-h-screen pb-16">
-      <header className="pt-safe sticky top-0 z-30 animate-[fade_0.45s_ease-out_backwards] border-b border-line-soft bg-canvas/85 backdrop-blur-[20px] print:hidden">
-        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-3 px-4">
-          <span className="flex min-w-0 items-center gap-3">
-            <span data-splash-target="logo" className="block shrink-0">
-              <Logo size={28} />
-            </span>
-            <span className="truncate text-[clamp(15px,4.6vw,17px)] font-semibold tracking-[-0.01em] text-ink-900">Your statement</span>
+    <div className="px-safe min-h-screen pb-16">
+      <header className="pt-safe border-b border-line-soft print:hidden">
+        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-3 px-5 sm:px-8">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Logo size={28} />
+            <span className="title truncate text-[17px]">Your statement</span>
           </span>
           {view && (
             <Button size="sm" variant="secondary" onClick={() => window.print()}>
-              <Icon name="printer" size={15} /> Print
+              <Icon name="printer" size={16} /> Print
             </Button>
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        {data === undefined ? (
+      <main className="mx-auto max-w-2xl px-5 py-8 sm:px-8">
+        {error ? (
+          <LoadError title="Couldn’t load your statement" message={error} retry={() => setAttempt((n) => n + 1)} />
+        ) : data === undefined ? (
           <div className="space-y-4" aria-busy="true">
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-24 rounded-3xl" />
-            <Skeleton className="h-64 rounded-3xl" />
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-5 w-64" />
+            <Skeleton className="!mt-8 h-52" />
           </div>
         ) : !view ? (
-          <div className="card animate-rise p-8 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-100 text-ink-400">
-              <Icon name="link" size={22} />
-            </span>
-            <h1 className="mt-4 text-xl font-semibold text-ink-900">This link doesn’t work</h1>
-            <p className="mt-1.5 text-sm text-ink-500">{error ?? 'It may have been reset. Ask your banker to send you a new one.'}</p>
-          </div>
+          <>
+            <h1 className="title text-[24px]">This link doesn’t work</h1>
+            <p className="mt-2 text-ink-600">It may have been reset. Ask your banker to send you a new one.</p>
+          </>
         ) : (
-          <div className="card animate-rise p-5 sm:p-8">
+          <div className="animate-fade">
             <StatementView
               partner={view.partner}
               summary={view.summary}
@@ -107,10 +119,7 @@ export function PublicStatement({ token }: { token: string }) {
                 showSchedule={view.partner.share_schedule}
               />
             </PrintRoot>
-            <p className="mt-6 flex items-center gap-1.5 border-t border-line-soft pt-4 text-xs text-ink-400">
-              <Icon name="lock" size={12} className="shrink-0" />
-              Read-only copy of the banker’s ledger. Something look wrong? Message your banker.
-            </p>
+            <p className="mt-8 text-[13px] text-ink-500">A read-only copy of the banker’s ledger. If something looks wrong, message your banker.</p>
           </div>
         )}
       </main>
