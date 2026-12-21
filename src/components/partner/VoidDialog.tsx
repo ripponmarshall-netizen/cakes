@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input } from '../ui/Input'
-import { Notice } from '../ui/Notice'
 import { useLast } from '../../hooks/usePresence'
 
 /**
@@ -59,10 +58,8 @@ export function VoidDialog({
         </div>
       }
     >
-      <form id="void-form" onSubmit={submit} className="space-y-4 pb-2">
-        <Notice tone="danger" icon="ban">
-          {body}
-        </Notice>
+      <form id="void-form" onSubmit={submit} className="space-y-4">
+        <div className="text-ink-600">{body}</div>
         <Field label="Reason" hint="Kept in the history. The record stays visible, crossed out.">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Recorded twice, wrong member…" autoFocus required maxLength={200} />
         </Field>

@@ -11,10 +11,9 @@ import { Modal } from '../ui/Modal'
 import { Button, IconButton } from '../ui/Button'
 import { Field, Input, MoneyInput } from '../ui/Input'
 import { Icon } from '../ui/Icon'
-import { Badge } from '../ui/Badge'
 import { MethodPicker } from './MethodPicker'
 import { VoidDialog } from './VoidDialog'
-import type { PartnerCtx } from './shared'
+import { Line, SectionHead, type PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 /**
@@ -113,28 +112,16 @@ export function ContributionModal({
   }
 
   const entry = (c: Contribution, voided: boolean) => (
-    <li key={c.id} className="flex items-center gap-3 px-4 py-3">
-      <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-          voided ? 'bg-ink-100 text-ink-400' : c.method === 'deduction' ? 'bg-accent-100 text-accent-700' : 'bg-brand-50 text-brand-600'
-        }`}
-      >
-        <Icon name={voided ? 'ban' : c.method === 'deduction' ? 'draw' : 'check'} size={14} />
-      </span>
+    <li key={c.id} className="flex items-center py-2.5">
       <div className="min-w-0 flex-1">
-        <p className={`num flex items-center gap-2 font-semibold ${voided ? 'text-ink-400 line-through' : 'text-ink-900'}`}>
-          {formatMoney(c.amount)}
-          <Badge tone={c.method === 'deduction' ? 'accent' : 'gray'} className="no-underline">
-            {methodLabels[c.method] ?? c.method}
-          </Badge>
+        <p className={`num font-medium ${voided ? 'text-ink-400 line-through' : 'text-ink-900'}`}>{formatMoney(c.amount)}</p>
+        <p className="num text-[14px] text-ink-500">
+          {methodLabels[c.method] ?? c.method}, {formatDate(c.paid_on)}
+          {c.ref && <>, ref {c.ref}</>}
+          {c.member_id !== row.member.id && <>, paid by {nameOf(c.member_id) ?? 'previous member'}</>}
         </p>
-        <p className="truncate text-xs text-ink-400">
-          {formatDate(c.paid_on)}
-          {c.ref && <> · ref {c.ref}</>}
-          {c.member_id !== row.member.id && <> · paid by {nameOf(c.member_id) ?? 'previous member'}</>}
-          {c.note && <> · {c.note}</>}
-        </p>
-        {voided && <p className="truncate text-xs font-semibold text-rose-600">Voided · {c.void_reason}</p>}
+        {c.note && <p className="text-[14px] text-ink-500">{c.note}</p>}
+        {voided && <p className="text-[14px] text-rose-600">Voided: {c.void_reason}</p>}
       </div>
       {!voided && phoneOk && c.method !== 'deduction' && (
         <a
@@ -144,14 +131,14 @@ export function ContributionModal({
           onClick={() => logMessage(partner.id, row.member.id, 'receipt')}
           aria-label={`Send a receipt for ${formatMoney(c.amount)} on WhatsApp`}
           title="Send a receipt on WhatsApp"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-500 tap hover:bg-fill hover:text-ink-900"
+          className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-500 hover:bg-ink-50 hover:text-ink-900"
         >
-          <Icon name="message" size={16} />
+          <Icon name="message" size={19} />
         </a>
       )}
       {!voided && (
-        <IconButton label={`Void ${formatMoney(c.amount)} payment`} onClick={() => setVoiding(c)} plain className="hover:bg-rose-50 hover:text-rose-600">
-          <Icon name="ban" size={16} />
+        <IconButton label={`Void ${formatMoney(c.amount)} payment`} onClick={() => setVoiding(c)} className="-mr-2.5 hover:!text-rose-600">
+          <Icon name="undo" size={18} />
         </IconButton>
       )}
     </li>
@@ -165,38 +152,31 @@ export function ContributionModal({
       open={!!liveRow}
       onClose={onClose}
       title={row.member.name}
-      subtitle={`Month ${period} · ${periodLabel(partner.start_date, period)} · ${formatMoney(row.due)} due`}
+      subtitle={`${periodLabel(partner.start_date, period)}, month ${period} of ${partner.term_months}`}
       footer={
         <Button type="submit" form={formId} loading={saving} disabled={!(Number(amount) > 0)} className="w-full" variant={fullyPaid ? 'secondary' : 'primary'}>
-          <Icon name="plus" size={16} /> {fullyPaid ? 'Record an extra payment' : 'Record payment'}
+          {fullyPaid ? 'Record an extra payment' : 'Record payment'}
         </Button>
       }
     >
-      <div className="mb-5 grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl bg-brand-50 p-4 ring-1 ring-inset ring-brand-600/15">
-          <p className="text-[12.5px] font-medium text-brand-700">Paid</p>
-          <p className="mono mt-0.5 text-xl font-semibold text-brand-800">{formatMoney(row.paid)}</p>
-        </div>
-        <div className={`rounded-2xl p-4 ring-1 ring-inset ${row.remaining > 0 ? 'bg-amber-50 ring-amber-600/15' : 'bg-ink-50 ring-line-soft'}`}>
-          <p className={`text-[12.5px] font-medium ${row.remaining > 0 ? 'text-amber-700' : 'text-ink-500'}`}>Remaining</p>
-          <p className={`mono mt-0.5 text-xl font-semibold ${row.remaining > 0 ? 'text-amber-800' : 'text-ink-400'}`}>
-            {row.remaining > 0 ? formatMoney(row.remaining) : 'Settled'}
-          </p>
-        </div>
-      </div>
+      <dl className="rows mb-6">
+        <Line label="Due" value={formatMoney(row.due)} />
+        <Line label="Paid" value={formatMoney(row.paid)} tone={row.paid > 0 ? 'good' : undefined} />
+        {!fullyPaid && <Line label="Left to pay" value={formatMoney(row.remaining)} strong />}
+      </dl>
 
       {row.entries.length + row.voided.length > 0 && (
-        <>
-          <p className="eyebrow mb-2 px-1">This month’s payments</p>
-          <ul className="mb-5 group-list">
+        <section className="mb-6">
+          <SectionHead title="Payments this month" />
+          <ul className="rows">
             {row.entries.map((c) => entry(c, false))}
             {row.voided.map((c) => entry(c, true))}
           </ul>
-        </>
+        </section>
       )}
 
-      <form id={formId} onSubmit={add} className="space-y-3.5 pb-2">
-        <p className="eyebrow px-1">{fullyPaid ? 'Add a payment' : 'Record a payment'}</p>
+      <form id={formId} onSubmit={add} className="space-y-4">
+        <h3 className="title text-[19px]">{fullyPaid ? 'Add a payment' : 'Record a payment'}</h3>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount">
             <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" required />

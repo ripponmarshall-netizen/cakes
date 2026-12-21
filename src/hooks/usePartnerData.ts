@@ -13,7 +13,9 @@ export function useLedger() {
     members: members.rows,
     contributions: contributions.rows,
     payouts: payouts.rows,
-    loading: partners.loading || members.loading || contributions.loading || payouts.loading,
+    /** False until all four have a real answer: totals from half the data would be wrong. */
+    ready: partners.ready && members.ready && contributions.ready && payouts.ready,
+    reload: () => Promise.all([partners.reload(), members.reload(), contributions.reload(), payouts.reload()]),
     error: partners.error || members.error || contributions.error || payouts.error,
   }
 }
@@ -30,7 +32,7 @@ export function usePartnerData(partnerId: string | null) {
   const cashCounts = useLiveTable<CashCount>('cash_counts', { filter })
 
   const partner = partners.rows[0] ?? null
-  const loading = partners.loading || members.loading || contributions.loading || payouts.loading
+  const ready = partners.ready && members.ready && contributions.ready && payouts.ready
   const error = partners.error || members.error || contributions.error || payouts.error
 
   /** Reloads everything; resolves once the fresh rows are in. */
@@ -47,9 +49,9 @@ export function usePartnerData(partnerId: string | null) {
       payouts: payouts.rows,
       reminders: reminders.rows,
       cashCounts: cashCounts.rows,
-      loading,
+      ready,
       error,
     }),
-    [refresh, partner, members.rows, contributions.rows, payouts.rows, reminders.rows, cashCounts.rows, loading, error],
+    [refresh, partner, members.rows, contributions.rows, payouts.rows, reminders.rows, cashCounts.rows, ready, error],
   )
 }

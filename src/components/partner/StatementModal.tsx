@@ -7,11 +7,11 @@ import { uid } from '../../lib/outbox'
 import { useToast } from '../ui/Toast'
 import { useConfirm } from '../ui/Confirm'
 import { Modal } from '../ui/Modal'
-import { Button, LinkButton } from '../ui/Button'
+import { Button, IconButton, LinkButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { StatementView } from './StatementView'
 import { PrintRoot } from '../ui/PrintRoot'
-import type { PartnerCtx } from './shared'
+import { SectionHead, type PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 /** Printable statement plus the member's read-only link: share, copy or reset it. */
@@ -51,18 +51,14 @@ export function StatementModal({ ctx, m: liveM, onClose }: { ctx: PartnerCtx; m:
   }
 
   return (
-    <Modal open={!!liveM} onClose={onClose} title="Statement" subtitle={m.member.name}>
-      <StatementView partner={partner} summary={summary} m={m} payments={payments} names={names} showSchedule={partner.share_schedule} />
-      {liveM && (
-        <PrintRoot>
-          <StatementView partner={partner} summary={summary} m={m} payments={payments} names={names} showSchedule={partner.share_schedule} />
-        </PrintRoot>
-      )}
-
-      <div className="mt-6 space-y-3 border-t border-line-soft pb-2 pt-5">
-        <div className="grid grid-cols-2 gap-2">
+    <Modal
+      open={!!liveM}
+      onClose={onClose}
+      title="Statement"
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
           <Button variant="secondary" onClick={() => window.print()}>
-            <Icon name="printer" size={16} /> Print / PDF
+            <Icon name="printer" size={18} /> Print
           </Button>
           <LinkButton
             variant="primary"
@@ -71,28 +67,34 @@ export function StatementModal({ ctx, m: liveM, onClose }: { ctx: PartnerCtx; m:
             rel="noreferrer"
             onClick={() => logMessage(partner.id, m.member.id, 'statement')}
           >
-            <Icon name="message" size={16} /> WhatsApp
+            <Icon name="message" size={18} /> WhatsApp
           </LinkButton>
         </div>
-        <div className="rounded-2xl bg-ink-50 p-4 ring-1 ring-inset ring-line-soft">
-          <p className="eyebrow flex items-center gap-1.5">
-            <Icon name="link" size={13} /> Their read-only link
-          </p>
-          <p className="mt-2 break-all rounded-xl bg-surface px-3 py-2 font-mono text-[11px] text-ink-600 ring-1 ring-inset ring-line">{link}</p>
-          <p className="mt-1.5 text-xs text-ink-400">
-            Shows only their own payments and draws
-            {partner.share_schedule ? ', plus the full draw order with names' : ''}. Change that in partner settings.
-          </p>
-          <div className="mt-2.5 flex gap-2">
-            <Button size="sm" variant="secondary" onClick={copy}>
-              <Icon name="copy" size={15} /> Copy
-            </Button>
-            <Button size="sm" variant="ghost" onClick={resetLink}>
-              Reset link
-            </Button>
-          </div>
+      }
+    >
+      <StatementView partner={partner} summary={summary} m={m} payments={payments} names={names} showSchedule={partner.share_schedule} />
+      {liveM && (
+        <PrintRoot>
+          <StatementView partner={partner} summary={summary} m={m} payments={payments} names={names} showSchedule={partner.share_schedule} />
+        </PrintRoot>
+      )}
+
+      <section className="mt-9">
+        <SectionHead title="Their read-only link" />
+        <div className="flex items-center gap-1 border-y border-line-soft">
+          <p className="min-w-0 flex-1 truncate py-3 text-[14px] text-ink-600">{link.replace(/^https?:\/\//, '')}</p>
+          <IconButton label="Copy link" onClick={copy} className="-mr-2.5">
+            <Icon name="copy" size={19} />
+          </IconButton>
         </div>
-      </div>
+        <p className="mt-3 text-[13px] text-ink-500">
+          Shows only their own payments and draws
+          {partner.share_schedule ? ', plus the full draw order with names' : ''}. You can change that in partner settings.
+        </p>
+        <Button size="sm" variant="secondary" onClick={resetLink} className="mt-3">
+          Reset link
+        </Button>
+      </section>
     </Modal>
   )
 }

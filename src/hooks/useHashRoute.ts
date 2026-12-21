@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 export type Route = { name: 'home' } | { name: 'partner'; id: string } | { name: 'statement'; token: string }
 
 function parse(hash: string): Route {
-  const s = hash.match(/^#\/s\/([0-9a-f-]{36})/i)
-  if (s) return { name: 'statement', token: s[1] }
+  // A statement link that got cut short still belongs to a member: say it's
+  // broken (empty token) rather than show them the bankers' sign-in.
+  if (/^#\/s\b/i.test(hash)) return { name: 'statement', token: hash.match(/^#\/s\/([0-9a-f-]{36})/i)?.[1] ?? '' }
   const m = hash.match(/^#\/p\/([0-9a-f-]{36})/i)
   return m ? { name: 'partner', id: m[1] } : { name: 'home' }
 }

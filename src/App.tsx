@@ -34,7 +34,7 @@ export default function App() {
   // Members' statement links work without an account.
   const statement = route.name === 'statement'
   const booting = !statement && (loading || (!!session && admin.state === 'checking'))
-  // Once there's a screen to show, the loading screen flies its logo into the header.
+  // Once there's a screen to show, the loading screen fades.
   useEffect(() => {
     if (!booting) window.plSplashDone?.()
   }, [booting])
@@ -47,12 +47,12 @@ export default function App() {
   const isPartner = route.name === 'partner'
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-[100dvh] pb-20">
       <Header onHome={isPartner ? () => navigate({ name: 'home' }) : undefined} />
       <main className="px-safe">
-        <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8 lg:max-w-6xl">
-          {/* Keyed so each page's cards rise in again when you move between them. */}
-          <div key={isPartner ? route.id : 'home'}>
+        <div className="mx-auto max-w-3xl px-5 pb-8 pt-2 sm:px-8 sm:pt-6 lg:max-w-6xl">
+          {/* Keyed so each page starts fresh when you move between them. */}
+          <div key={isPartner ? route.id : 'home'} className="animate-fade">
             {isPartner ? (
               <PartnerView partnerId={route.id} onGone={() => navigate({ name: 'home' })} onOpen={(id) => navigate({ name: 'partner', id })} />
             ) : (

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { readCache, writeCacheLater } from '../lib/cache'
 import { mergeRows, outbox } from '../lib/outbox'
-import { supabase } from '../lib/supabase'
+import { friendlyError, NO_SIGNAL } from '../lib/errors'
+import { canReachAsBanker, supabase } from '../lib/supabase'
 
 interface Options {
   /** Only rows where `column = value`. Skipped (no fetch) when value is null. */
@@ -19,12 +20,16 @@ const PAGE = 1000
  * row limit. The last good result is cached on the device, so the app opens
  * offline and shows the saved copy until the network is back. Writes still
  * waiting in the outbox are shown on top.
+ *
+ * `ready` is false until there's a real answer (from the server or the saved
+ * copy): an empty list before then means "don't know", not "none".
  */
 export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' }: Options = {}) {
   const [rows, setRows] = useState<T[]>([])
   // When the shown rows were requested (0 for the device's saved copy), so writes saved since still show over them.
   const [asOf, setAsOf] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const column = filter?.column
   const value = filter?.value
@@ -38,7 +43,9 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
     const startedAt = Date.now()
     const all: T[] = []
     let failure: string | null = null
-    for (let from = 0; ; from += PAGE) {
+    // Signed-out requests get empty lists back, which would wipe the saved copy.
+    if (!(await canReachAsBanker())) failure = NO_SIGNAL
+    for (let from = 0; !failure; from += PAGE) {
       // Ordered on id as well, so pages split rows with the same timestamp consistently.
       let query = supabase
         .from(table)
@@ -56,11 +63,13 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
       all.push(...((data ?? []) as T[]))
       if (!data || data.length < PAGE) break
     }
+    if (id !== requestId.current) return
     if (failure) {
       // Offline with a cached copy: keep showing it; the banner explains why.
-      if (!(navigator.onLine === false && readCache(cacheKey))) setError(failure)
+      if (!(navigator.onLine === false && readCache(cacheKey))) setError(friendlyError(failure))
     } else {
       setError(null)
+      setReady(true)
       setRows(all)
       setAsOf(startedAt)
       // The offline copy is written when the phone is idle: serialising a
@@ -80,11 +89,13 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
   useEffect(() => {
     if (skip) {
       setRows([])
+      setReady(true)
       setLoading(false)
       return
     }
     const cached = readCache<T[]>(cacheKey)
     if (cached) setRows(cached)
+    setReady(!!cached)
     setAsOf(0)
     setLoading(!cached)
     load()
@@ -98,6 +109,7 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
     const offSaved = outbox.onSaved((tables) => {
       if (tables.includes(table)) loadSoon()
     })
+    let joined = false
     const channel = supabase
       .channel(`${table}:${column ?? 'all'}:${value ?? ''}:${Math.random().toString(36).slice(2)}`)
       .on(
@@ -105,7 +117,12 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
         { event: '*', schema: 'public', table, ...(column && value ? { filter: `${column}=eq.${value}` } : {}) },
         loadSoon,
       )
-      .subscribe()
+      .subscribe((status) => {
+        // Joined again after a drop: catch up on what was missed.
+        if (status !== 'SUBSCRIBED') return
+        if (joined) loadSoon()
+        joined = true
+      })
     return () => {
       // A load still in flight belongs to a screen that's gone (or a user who signed out): drop it.
       requestId.current++
@@ -123,5 +140,5 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
     [rows, queue, table, column, value, skip, asOf],
   )
 
-  return { rows: merged, loading, error, reload: load }
+  return { rows: merged, loading, ready, error, reload: load }
 }

@@ -6,8 +6,8 @@ import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input, MoneyInput } from '../ui/Input'
 import { Badge } from '../ui/Badge'
-import { Notice } from '../ui/Notice'
-import type { PartnerCtx } from './shared'
+import { Note } from '../ui/Note'
+import { SectionHead, type PartnerCtx } from './shared'
 
 /**
  * Count the box: what's physically there against what the ledger says should
@@ -37,7 +37,7 @@ export function CashCountModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: 
     e.preventDefault()
     if (countedN === null || !Number.isFinite(countedN) || countedN < 0) return
     const done = recordCashCount({ partner_id: partner.id, counted_on: date, counted: countedN, expected, note: note.trim() || null })
-    toast(diff === 0 ? 'Count saved — it matches' : `Count saved — ${formatMoney(Math.abs(diff ?? 0))} ${(diff ?? 0) > 0 ? 'over' : 'short'}`, diff === 0 ? 'success' : 'info')
+    toast(diff === 0 ? 'Count saved. It matches.' : `Count saved, ${formatMoney(Math.abs(diff ?? 0))} ${(diff ?? 0) > 0 ? 'over' : 'short'}`, diff === 0 ? 'success' : 'info')
     onClose()
     const msg = outcomeMessage(await done)
     if (msg) toast(msg.text, msg.tone)
@@ -60,11 +60,13 @@ export function CashCountModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: 
         </div>
       }
     >
-      <form id="cash-count-form" onSubmit={save} className="space-y-4 pb-2">
-        <div className="rounded-2xl bg-ink-50 p-4 ring-1 ring-inset ring-line-soft">
-          <p className="eyebrow">The ledger says the pot holds</p>
-          <p className="mono mt-1 text-2xl font-semibold text-ink-900">{formatMoney(expected)}</p>
-          <p className="mt-0.5 text-xs text-ink-500">Everything collected, minus every draw and refund paid out in full. Your fees count as already taken.</p>
+      <form id="cash-count-form" onSubmit={save} className="space-y-4">
+        <div className="num">
+          <p className="text-[14px] text-ink-500">The ledger says the pot holds</p>
+          <p className="fig mt-1 text-[32px] leading-none text-ink-900">{formatMoney(expected)}</p>
+          <p className="mt-2.5 text-[13px] leading-[1.45] text-ink-500">
+            Everything collected, less each draw and refund. Your fees count as already taken out.
+          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -77,13 +79,13 @@ export function CashCountModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: 
         </div>
 
         {diff !== null && (
-          <Notice key={Math.sign(diff)} role="status" tone={diff === 0 ? 'success' : diff > 0 ? 'info' : 'danger'} className="animate-fade font-semibold">
+          <Note role="status" tone={diff === 0 ? 'green' : diff > 0 ? 'gold' : 'red'} className="animate-fade">
             {diff === 0
               ? 'Matches the ledger.'
               : diff > 0
-                ? `${formatMoney(diff)} more than the ledger — a payment not recorded yet?`
-                : `${formatMoney(-diff)} short — a draw or refund not recorded, or cash missing?`}
-          </Notice>
+                ? `${formatMoney(diff)} more than the ledger. Is there a payment you haven’t recorded?`
+                : `${formatMoney(-diff)} short. Is there a draw or refund you haven’t recorded?`}
+          </Note>
         )}
 
         <Field label="Note (optional)">
@@ -91,21 +93,21 @@ export function CashCountModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: 
         </Field>
 
         {past.length > 0 && (
-          <section>
-            <p className="eyebrow mb-2 mt-2 px-1">Earlier counts</p>
-            <ul className="group-list">
+          <section className="pt-3">
+            <SectionHead title="Earlier counts" />
+            <ul className="rows">
               {past.map((c) => {
                 const d = Math.round((Number(c.counted) - Number(c.expected)) * 100) / 100
                 return (
-                  <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <li key={c.id} className="flex items-baseline justify-between gap-4 py-3">
                     <span className="min-w-0">
-                      <span className="num block font-semibold text-ink-800">{formatMoney(c.counted)}</span>
-                      <span className="block truncate text-xs text-ink-400">
+                      <span className="num block font-medium text-ink-900">{formatMoney(c.counted)}</span>
+                      <span className="block truncate text-[14px] text-ink-500">
                         {formatDate(c.counted_on)}
-                        {c.note && <> · {c.note}</>}
+                        {c.note && <>, {c.note}</>}
                       </span>
                     </span>
-                    <Badge tone={d === 0 ? 'green' : d > 0 ? 'blue' : 'red'}>
+                    <Badge tone={d === 0 ? 'green' : d > 0 ? 'gold' : 'red'}>
                       {d === 0 ? 'Matched' : `${formatMoney(Math.abs(d))} ${d > 0 ? 'over' : 'short'}`}
                     </Badge>
                   </li>

@@ -8,8 +8,8 @@ import { useConfirm } from '../ui/Confirm'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input, MoneyInput, Segmented, Textarea, Toggle } from '../ui/Input'
-import { Icon } from '../ui/Icon'
-import { Notice } from '../ui/Notice'
+import { Note } from '../ui/Note'
+import { Line } from './shared'
 
 interface Props {
   open: boolean
@@ -151,7 +151,7 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
         </div>
       }
     >
-      <form id={formId} onSubmit={onSubmit} className="space-y-4 pb-2">
+      <form id={formId} onSubmit={onSubmit} className="space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fire Station Partner 2026" required maxLength={80} autoFocus={!partner} />
         </Field>
@@ -160,19 +160,19 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
           <Field label="Hand (per month)">
             <MoneyInput value={hand} onChange={(e) => setHand(e.target.value)} placeholder="10000" required />
           </Field>
-          <Field label="Length (months)" hint={termN > 120 ? <span className="font-semibold text-rose-600">Up to 120 months</span> : undefined}>
-            <Input type="number" inputMode="numeric" min={1} max={120} value={term} onChange={(e) => setTerm(e.target.value)} className="num font-semibold" required />
+          <Field label="Length (months)" hint={termN > 120 ? <span className="font-medium text-rose-600">Up to 120 months</span> : undefined}>
+            <Input type="number" inputMode="numeric" min={1} max={120} value={term} onChange={(e) => setTerm(e.target.value)} className="num font-medium" required />
           </Field>
         </div>
 
         {totalHands > 0 && termN !== Math.ceil(totalHands) && skips.length === 0 && (
-          <Notice tone="info">
-            {formatHands(totalHands)} over {plural(termN, 'month')} — draws will be spread out so the pot always covers
-            them{termN > totalHands ? ', or pick the months with no draw below' : ''}.{' '}
-            <button type="button" className="font-bold underline underline-offset-2" onClick={() => setTerm(String(Math.ceil(totalHands)))}>
-              Match hands ({Math.ceil(totalHands)})
+          <Note>
+            {formatHands(totalHands)} over {plural(termN, 'month')}: draws are spread out so the pot always covers them
+            {termN > totalHands ? ', or you can pick the months with no draw below' : ''}.{' '}
+            <button type="button" className="font-semibold text-ink-900 underline underline-offset-4" onClick={() => setTerm(String(Math.ceil(totalHands)))}>
+              Make it {plural(Math.ceil(totalHands), 'month')}
             </button>
-          </Notice>
+          </Note>
         )}
 
         <Field label="First month starts" hint="Payments are due monthly from this date. A new month begins on the same day each month.">
@@ -181,15 +181,15 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
 
         <Field
           label="Banker fee (taken from each draw)"
-          hint={feeType === 'percent' && feeN > 100 ? <span className="font-semibold text-rose-600">A percentage fee can’t be over 100%</span> : undefined}
+          hint={feeType === 'percent' && feeN > 100 ? <span className="font-medium text-rose-600">A percentage fee can’t be over 100%</span> : undefined}
         >
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
             {feeType === 'flat' ? (
               <MoneyInput value={fee} onChange={(e) => setFee(e.target.value)} />
             ) : (
               <div className="relative">
-                <Input type="number" inputMode="decimal" min={0} max={100} step="0.1" value={fee} onChange={(e) => setFee(e.target.value)} className="num pr-9 font-semibold" />
-                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-bold text-ink-400">%</span>
+                <Input type="number" inputMode="decimal" min={0} max={100} step="0.1" value={fee} onChange={(e) => setFee(e.target.value)} className="num pr-9 font-medium" />
+                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-base text-ink-400">%</span>
               </div>
             )}
             <div className="flex w-28 [&>*]:flex-1">
@@ -207,33 +207,27 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
         </Field>
 
         {handN > 0 && termN > 0 && (
-          <div className="hero animate-fade !rounded-2xl p-4 text-sm">
-            <Row label={`Each hand pays ${formatMoney(handN)} × ${termN}`} value={formatMoney(preview.grossPerDraw)} />
-            <Row label="Banker fee per draw" value={`− ${formatMoney(preview.feePerDraw)}`} />
-            <div className="my-2 border-t border-dashed border-accent-500/30" />
-            <Row label="Member receives per hand" value={formatMoney(preview.netPerDraw)} strong />
-          </div>
+          <dl className="rows animate-fade !mt-6">
+            <Line label={`Each hand pays ${formatMoney(handN)} × ${termN}`} value={formatMoney(preview.grossPerDraw)} />
+            {preview.feePerDraw > 0 && <Line label="Banker fee per draw" value={`−${formatMoney(preview.feePerDraw)}`} />}
+            <Line label="Each draw pays out" value={formatMoney(preview.netPerDraw)} strong />
+          </dl>
         )}
 
         {termN >= 2 && termN <= 120 && (
-          <div className="rounded-2xl bg-ink-50/60 p-3.5 ring-1 ring-inset ring-line-soft">
+          <div className="border-b border-line-soft pb-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink-900">Months with no draw</p>
-                <p className="text-xs leading-relaxed text-ink-500">
+                <p className="font-medium text-ink-900">Months with no draw</p>
+                <p className="num text-[13px] leading-[1.4] text-ink-500">
                   {skips.length === 0
                     ? 'Everyone still pays; nobody draws that month.'
-                    : `${plural(skips.length, 'month')} · ${draws ? `${plural(draws, 'draw')} over ${plural(termN - skips.length, 'month')}` : 'everyone still pays'}`}
+                    : `${plural(skips.length, 'month')}, ${draws ? `${plural(draws, 'draw')} over ${plural(termN - skips.length, 'month')}` : 'everyone still pays'}`}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setPickingMonths((v) => !v)}
-                aria-expanded={pickingMonths}
-                className="shrink-0 rounded-xl px-2.5 py-1.5 text-sm font-semibold text-accent-700 transition hover:bg-accent-500/10"
-              >
+              <Button size="sm" variant="secondary" onClick={() => setPickingMonths((v) => !v)} aria-expanded={pickingMonths}>
                 {pickingMonths ? 'Done' : skips.length ? 'Change' : 'Choose'}
-              </button>
+              </Button>
             </div>
             {pickingMonths && (
               <div className="animate-fade mt-3">
@@ -252,32 +246,27 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
                         aria-pressed={on}
                         aria-label={`Month ${m}${mon ? `, ${mon} ${yr}` : ''}${paid ? ': a draw is already paid' : on ? ': no draw' : ''}`}
                         title={paid ? 'A draw is already paid this month' : undefined}
-                        className={`flex flex-col items-center rounded-xl py-1.5 ring-1 ring-inset transition disabled:opacity-40 ${
-                          on ? 'bg-ink-900 text-canvas ring-ink-900' : 'bg-surface text-ink-700 ring-line hover:ring-ink-300'
+                        className={`tap num flex h-12 flex-col items-center justify-center rounded-lg border leading-tight disabled:opacity-40 ${
+                          on ? 'border-primary bg-primary text-primary-ink' : 'border-line text-ink-900 hover:border-ink-300'
                         }`}
                       >
-                        <span className="mono text-sm font-semibold leading-tight">{m}</span>
-                        {mon && (
-                          <span className="whitespace-nowrap text-[10px] font-medium opacity-70">
-                            {mon} ’{yr.slice(-2)}
-                          </span>
-                        )}
+                        <span className="text-[14px] font-semibold">{mon || m}</span>
+                        <span className="text-[12px] opacity-75">{mon ? yr : 'month'}</span>
                       </button>
                     )
                   })}
                 </div>
-                <p className="mt-2.5 text-xs leading-relaxed text-ink-500">
+                <p className="num mt-3 text-[13px] text-ink-500">
                   Each draw stays {formatMoney(preview.grossPerDraw)} (the hand × {termN}). The draws move to the other months
                   {draws > termN - skips.length ? ', some sharing a month' : ''}.
                 </p>
               </div>
             )}
             {shortfall && (
-              <Notice tone="warn" className="mt-3">
-                Even with everyone paid up, the pot is short for the month {shortfall.period} draw (up to{' '}
-                <strong className="num">{formatMoney(shortfall.short)}</strong>). Put a no-draw month earlier — month 1 is the usual
-                one — or plan to front the difference.
-              </Notice>
+              <Note tone="gold" className="mt-3">
+                Even with everyone paid up, the pot is short for the month {shortfall.period} draw, by up to {formatMoney(shortfall.short)}. Put a
+                no-draw month earlier (month 1 is the usual one), or plan to front the difference.
+              </Note>
             )}
           </div>
         )}
@@ -288,7 +277,7 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
             onChange={(e) => setPayDetails(e.target.value)}
             rows={2}
             maxLength={300}
-            placeholder="Lynk @yourname · NCB savings 123456789"
+            placeholder="Lynk @yourname or NCB savings 123456789"
           />
         </Field>
 
@@ -302,41 +291,24 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
         </Toggle>
 
         {partner && hasActivity && (
-          <Notice tone="warn">
+          <Note tone="gold">
             Payments are already recorded. Changing the hand, length or start date changes what everyone owes and when they draw.
-          </Notice>
+          </Note>
         )}
 
         {partner && (
-          <div className="flex flex-wrap justify-center gap-2 pt-2">
+          <div className="flex flex-wrap gap-2 pt-3">
             {onNextRound && (
-              <button
-                type="button"
-                onClick={onNextRound}
-                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-accent-700 transition hover:bg-accent-500/10"
-              >
-                <Icon name="sparkle" size={15} /> Start the next round
-              </button>
+              <Button size="sm" variant="secondary" onClick={onNextRound}>
+                Start the next round
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={onDelete}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
-            >
-              <Icon name="trash" size={15} /> Delete partner
-            </button>
+            <Button size="sm" variant="ghost" onClick={onDelete} className="!text-rose-600">
+              Delete partner
+            </Button>
           </div>
         )}
       </form>
     </Modal>
-  )
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className={`relative flex justify-between gap-3 py-0.5 ${strong ? 'text-[15px] font-semibold text-ink-900' : 'text-ink-500'}`}>
-      <span>{label}</span>
-      <span className="mono">{value}</span>
-    </div>
   )
 }

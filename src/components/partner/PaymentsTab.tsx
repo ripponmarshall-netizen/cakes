@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { arrearsByPeriod, periodRows, type PeriodRow } from '../../lib/calc'
 import { formatHands, formatMoney, formatShortDate, methodLabels, monthNames, periodDay, periodLabel, plural, todayIso } from '../../lib/format'
 import { firstName, normalizePhone, receiptMessage, waLink } from '../../lib/whatsapp'
@@ -6,12 +6,11 @@ import { logMessage, outcomeMessage, recordPayments, undoPayments } from '../../
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../ui/Toast'
 import { useConfirm } from '../ui/Confirm'
-import { Badge } from '../ui/Badge'
 import { Button, IconButton } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
 import { ContributionModal, lastMethod } from './ContributionModal'
-import { Avatar, ProgressBar, type PartnerCtx } from './shared'
+import { ProgressBar, type PartnerCtx } from './shared'
 
 export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembers: () => void }) {
   const { partner, members, contributions, summary } = ctx
@@ -48,16 +47,6 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
     return out
   }, [summary, partner, members, contributions, current])
 
-  // The moment a month becomes fully paid (not on arrival at a paid month): a light sweeps the card.
-  const [cheer, setCheer] = useState(0)
-  const wasAllPaid = useRef({ period: current, all: false })
-  const nowAllPaid = rows.length > 0 && rows.every((r) => r.status === 'paid')
-  useEffect(() => {
-    const before = wasAllPaid.current
-    if (before.period === current && !before.all && nowAllPaid) setCheer((n) => n + 1)
-    wasAllPaid.current = { period: current, all: nowAllPaid }
-  }, [current, nowAllPaid])
-
   const when =
     summary.status === 'upcoming' || current > summary.rawPeriod
       ? 'Upcoming'
@@ -67,7 +56,7 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
 
   if (members.length === 0) {
     return (
-      <EmptyState icon="users" title="Add members first" action={<Button onClick={onAddMembers}>Add members</Button>}>
+      <EmptyState title="Add members first" action={<Button onClick={onAddMembers}>Add members</Button>}>
         Once members and their hands are in, you can tick off payments month by month here.
       </EmptyState>
     )
@@ -112,15 +101,10 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
         })
       }
     }
-    toast(one ? `${one.member.name} marked paid` : `${payments.length} payments recorded`, 'success', { actions })
+    toast(one ? `${one.member.name} paid` : `${payments.length} payments recorded`, 'success', { actions })
     const msg = outcomeMessage(await written.done)
     if (msg) toast(msg.text, msg.tone)
   }
-
-  function payOne(row: PeriodRow) {
-    void markPaid([row])
-  }
-
 
   async function payAll() {
     const total = open.reduce((a, r) => a + r.remaining, 0)
@@ -142,134 +126,100 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
   }
 
   const isCurrent = summary.status === 'active' && current === summary.period
-  const allPaid = nowAllPaid
 
   return (
-    <div className="space-y-4">
-      {/* Month picker + progress */}
-      <div className="card relative overflow-hidden p-[18px]">
-        {cheer > 0 && <span key={cheer} className="sheen sheen-good" aria-hidden />}
-        <div className="relative flex items-center justify-between gap-2">
-          <IconButton label="Previous month" onClick={() => setPeriod(current - 1)} disabled={current <= 1} className="h-11 w-11">
-            <Icon name="chevron-left" size={20} />
-          </IconButton>
-          <div key={current} className="animate-fade min-w-0 text-center">
-            <p className="eyebrow">
-              {when} · Month {current} of {T}
-            </p>
-            <p className="mt-0.5 text-xl font-semibold tracking-[-0.01em] text-ink-900">{periodLabel(partner.start_date, current)}</p>
-            <p className="text-xs text-ink-400">due from {periodDay(partner.start_date, current)}</p>
-          </div>
-          <IconButton label="Next month" onClick={() => setPeriod(current + 1)} disabled={current >= T} className="h-11 w-11">
-            <Icon name="chevron-right" size={20} />
-          </IconButton>
-        </div>
-
-        <div className="mt-5">
-          <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
-            <span className="mono font-semibold text-ink-900">
-              {formatMoney(paid)} <span className="font-normal text-ink-400">of {formatMoney(due)}</span>
-            </span>
-            <span className={`text-xs font-semibold ${allPaid ? 'text-brand-600' : 'text-ink-500'}`}>
-              {allPaid ? (
-                <span key={cheer} className={`inline-flex items-center gap-1 ${cheer ? 'animate-pop' : ''}`}>
-                  <Icon name="check" size={13} /> All paid
-                </span>
-              ) : (
-                <>
-                  {paidCount} of {rows.length} paid
-                </>
-              )}
-            </span>
-          </div>
-          <ProgressBar value={due ? paid / due : 0} label={`Paid for ${periodLabel(partner.start_date, current)}`} />
-        </div>
-
-        {draws.length === 0 && summary.schedule.length > 0 && (
-          <p className="mt-4 flex items-center gap-1.5 border-t border-line-soft pt-3.5 text-xs text-ink-500">
-            <Icon name="draw" size={14} className="text-ink-300" />
-            <span>
-              <span className="font-medium">No draw this month</span> — payments go into the pot
-            </span>
+    <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="title text-[24px]">{periodLabel(partner.start_date, current)}</h2>
+          <p className="num mt-1 text-[14px] text-ink-500">
+            {when}, {current} of {T}. Due from {periodDay(partner.start_date, current)}.
           </p>
-        )}
+        </div>
+        <div className="-mr-2 -mt-1.5 flex">
+          <IconButton label="Previous month" onClick={() => setPeriod(current - 1)} disabled={current <= 1}>
+            <Icon name="chevron-left" size={24} />
+          </IconButton>
+          <IconButton label="Next month" onClick={() => setPeriod(current + 1)} disabled={current >= T}>
+            <Icon name="chevron-right" size={24} />
+          </IconButton>
+        </div>
+      </div>
 
-        {draws.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line-soft pt-3.5 text-xs text-ink-500">
-            <Icon name="draw" size={14} className="text-accent-600" />
-            <span className="mr-0.5 font-medium">Drawing this month</span>
-            {draws.map((d) => {
-              const m = members.find((x) => x.id === d.memberId)
-              return (
-                <Badge key={`${d.slotIndex}-${d.memberId}`} tone={d.payout ? 'green' : 'accent'}>
-                  {m?.name ?? '—'}
-                  {d.half && ' (½)'}
-                  {d.payout && <Icon name="check" size={11} className="tick" />}
-                </Badge>
-              )
-            })}
-          </div>
+      <div className="mb-2 mt-5 flex items-baseline justify-between gap-3 text-[14px] text-ink-500">
+        <span className="num">
+          <span className="fig text-[17px] text-ink-900">{formatMoney(paid)}</span> of {formatMoney(due)}
+        </span>
+        <span className={`num ${paidCount === rows.length ? 'font-semibold text-brand-700' : ''}`}>{paidCount === rows.length ? 'All paid' : `${paidCount} of ${rows.length} paid`}</span>
+      </div>
+      <ProgressBar value={due ? paid / due : 0} label={`Paid for ${periodLabel(partner.start_date, current)}`} />
+
+      {summary.schedule.length > 0 && (
+        <p className="mt-4 flex items-start gap-2 text-[14px] text-ink-600">
+          <Icon name="draw" size={17} className="mt-[1.5px] shrink-0 text-accent-700" />
+          {draws.length === 0 ? (
+            <span>No draw this month. Payments go into the pot.</span>
+          ) : (
+            <span>
+              {draws.every((d) => d.payout) ? 'Drew' : 'Drawing'}:{' '}
+              {draws.map((d, i) => (
+                <Fragment key={`${d.slotIndex}-${d.memberId}`}>
+                  {i > 0 && ', '}
+                  <span className="font-medium text-ink-900">{members.find((x) => x.id === d.memberId)?.name ?? 'Former member'}</span>
+                  {d.half && '\u00a0(½)'}
+                  {d.payout && !draws.every((x) => x.payout) && ' (paid)'}
+                </Fragment>
+              ))}
+            </span>
+          )}
+        </p>
+      )}
+
+      <div className="mt-5 flex min-h-[2.25rem] items-center justify-between gap-3 pb-2.5">
+        {!isCurrent && summary.status === 'active' ? (
+          <Button variant="secondary" size="sm" onClick={() => setPeriod(summary.period)}>
+            Back to this month
+          </Button>
+        ) : (
+          <p className="text-[13.5px] text-ink-500">Tap a name for part payments and details.</p>
+        )}
+        {open.length > 1 && (
+          <Button variant="ghost" size="sm" onClick={payAll} className="-mr-3.5 !text-ink-900">
+            Mark all paid
+          </Button>
         )}
       </div>
 
-      {(!isCurrent && summary.status === 'active') || open.length > 1 ? (
-        <div className="flex items-center justify-between gap-2">
-          {!isCurrent && summary.status === 'active' ? (
-            <Button variant="ghost" size="sm" onClick={() => setPeriod(summary.period)}>
-              <Icon name="calendar" size={15} /> Back to this month
-            </Button>
-          ) : (
-            <span />
-          )}
-          {open.length > 1 && (
-            <Button variant="secondary" size="sm" onClick={payAll}>
-              <Icon name="check" size={15} /> Mark all paid
-            </Button>
-          )}
-        </div>
-      ) : null}
-
-      {/* Member rows */}
-      <ul key={current} className="card stagger divide-y divide-line-soft overflow-hidden">
-        {rows.map((r, i) => (
-          <li key={r.member.id} style={{ ['--i' as string]: i }} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ink-50/50 sm:px-5">
-            <button
-              type="button"
-              onClick={() => setOpenRow(r.member.id)}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
-            >
-              <Avatar name={r.member.name} id={r.member.id} />
-              <div className="min-w-0">
-                <p className="truncate text-[14.5px] font-semibold text-ink-900">{r.member.name}</p>
-                <p className="num truncate text-xs text-ink-500">
-                  {Number(r.member.hands) !== 1 && <>{formatHands(r.member.hands)} · </>}
-                  {r.status === 'partial' ? (
-                    <>
-                      <span className="font-semibold text-amber-700">{formatMoney(r.remaining)} left</span> of {formatMoney(r.due)}
-                    </>
-                  ) : r.status === 'paid' && r.entries.length > 0 ? (
-                    <PaidOn row={r} />
-                  ) : (
-                    formatMoney(r.due)
-                  )}
-                </p>
-                {earlierById.has(r.member.id) && (
-                  <p className="truncate text-xs font-semibold text-rose-600">Also owes {monthNames(partner.start_date, earlierById.get(r.member.id)!)}</p>
+      <ul className="rows">
+        {rows.map((r) => (
+          <li key={r.member.id} className="flex items-center gap-1">
+            <button type="button" onClick={() => setOpenRow(r.member.id)} className="tap min-w-0 flex-1 py-3 text-left">
+              <span className="block truncate font-medium text-ink-900">{r.member.name}</span>
+              <span className="num block text-[14px] text-ink-500">
+                {r.status === 'partial' ? (
+                  <>
+                    <span className="font-medium text-accent-700">{formatMoney(r.remaining)} left</span> of {formatMoney(r.due)}
+                  </>
+                ) : r.status === 'paid' && r.entries.length > 0 ? (
+                  <PaidOn row={r} />
+                ) : (
+                  formatMoney(r.due)
                 )}
-              </div>
+                {Number(r.member.hands) !== 1 && r.status === 'unpaid' && <>, {formatHands(r.member.hands)}</>}
+              </span>
+              {earlierById.has(r.member.id) && <span className="block truncate text-[14px] text-rose-600">Also owes {monthNames(partner.start_date, earlierById.get(r.member.id)!)}</span>}
             </button>
             {r.status === 'paid' ? (
-              // Marking paid: the badge springs in, then its tick draws itself.
-              <button type="button" onClick={() => setOpenRow(r.member.id)} className="animate-pop rounded-xl" aria-label={`${r.member.name}: paid — see details`}>
-                <span className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-[13px] font-semibold text-brand-700 ring-1 ring-inset ring-brand-600/20">
-                  <span className="flex h-4 w-4 animate-check-pop items-center justify-center rounded-full bg-brand-600 text-canvas">
-                    <Icon name="check" size={10} strokeWidth={3} className="tick" />
-                  </span>
-                  Paid
-                </span>
+              <button
+                type="button"
+                onClick={() => setOpenRow(r.member.id)}
+                className="tap flex h-11 items-center gap-1.5 pl-3 text-[14px] font-semibold text-brand-700"
+                aria-label={`${r.member.name}: paid. See details`}
+              >
+                <Icon name="check" size={17} strokeWidth={2.25} /> Paid
               </button>
             ) : (
-              <div className="flex items-center gap-1">
+              <>
                 {when !== 'Upcoming' && r.member.phone && normalizePhone(r.member.phone) && (
                   <a
                     href={waLink(
@@ -282,34 +232,33 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
                     aria-label={`Remind ${r.member.name} on WhatsApp`}
                     title="Remind on WhatsApp"
                     // Gives way on the narrowest phones so names aren't cut short; Remind covers it there.
-                    className="inline-flex h-9 w-9 items-center max-[359px]:hidden justify-center rounded-xl text-ink-400 tap hover:bg-fill hover:text-ink-900"
+                    className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-400 hover:bg-ink-50 hover:text-ink-900 max-[359px]:hidden"
                   >
-                    <Icon name="message" size={17} />
+                    <Icon name="message" size={19} />
                   </a>
                 )}
-                <Button size="sm" variant="secondary" onClick={() => payOne(r)} aria-label={`Mark ${r.member.name} paid (${formatMoney(r.remaining)})`}>
+                <Button size="sm" variant="secondary" onClick={() => void markPaid([r])} aria-label={`Mark ${r.member.name} paid (${formatMoney(r.remaining)})`}>
                   Mark paid
                 </Button>
-              </div>
+              </>
             )}
           </li>
         ))}
       </ul>
-      <p className="px-1 text-center text-xs text-ink-400">Tap a name for part payments, method, reference and voids.</p>
 
       <ContributionModal ctx={ctx} row={selected} period={current} onClose={() => setOpenRow(null)} />
     </div>
   )
 }
 
-/** "J$10,000 · Nov 2 · Lynk": when, and how, the month was settled. */
+/** "J$10,000, Nov 2, Lynk": when, and how, the month was settled. */
 function PaidOn({ row }: { row: PeriodRow }) {
   const last = row.entries.reduce((a, c) => (c.paid_on > a.paid_on ? c : a))
   const methods = [...new Set(row.entries.map((c) => c.method))]
   return (
     <>
-      {formatMoney(row.due)} · {formatShortDate(last.paid_on)}
-      <span className="max-[359px]:hidden"> · {methods.length > 1 ? 'mixed' : methodLabels[methods[0]]}</span>
+      {formatMoney(row.due)}, {formatShortDate(last.paid_on)}
+      <span className="max-[359px]:hidden">, {methods.length > 1 ? 'mixed' : methodLabels[methods[0]]}</span>
     </>
   )
 }

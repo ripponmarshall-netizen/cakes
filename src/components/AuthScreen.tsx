@@ -3,9 +3,10 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from './ui/Toast'
 import { Button } from './ui/Button'
 import { Field, Input, Segmented } from './ui/Input'
-import { Icon } from './ui/Icon'
-import { Notice } from './ui/Notice'
-import { Logo } from './Logo'
+import { CycleRing } from './ui/CycleRing'
+import { Note } from './ui/Note'
+import { Rosette } from './ui/Rosette'
+import { friendlyError } from '../lib/errors'
 
 const INVITE_CODE = import.meta.env.VITE_SIGNUP_INVITE_CODE as string
 
@@ -63,92 +64,67 @@ export function AuthScreen() {
 
   return (
     <AuthShell>
-      <div className="card p-6 sm:p-8">
-        <div className="mb-6">
-          <Segmented
-            label="Sign in or create an account"
-            value={mode}
-            onChange={(m) => {
-              setMode(m)
-              setError(null)
-            }}
-            options={[
-              { value: 'signin', label: 'Sign in' },
-              { value: 'signup', label: 'Create account' },
-            ]}
+      <Segmented
+        label="Sign in or create an account"
+        value={mode}
+        onChange={(m) => {
+          setMode(m)
+          setError(null)
+        }}
+        options={[
+          { value: 'signin', label: 'Sign in' },
+          { value: 'signup', label: 'Create account' },
+        ]}
+      />
+
+      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        {mode === 'signup' && (
+          <Field label="Your name">
+            <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Miss Pearl" autoComplete="name" />
+          </Field>
+        )}
+        <Field label="Email">
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
+        </Field>
+        <Field label="Password" hint={mode === 'signup' ? 'At least 6 characters.' : undefined}>
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+            required
+            minLength={6}
           />
-        </div>
-
-        <form onSubmit={onSubmit} className="space-y-4">
-          {mode === 'signup' && (
-            <div className="animate-rise">
-              <Field label="Your name">
-                <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="e.g. Miss Pearl" autoComplete="name" />
-              </Field>
-            </div>
-          )}
-
-          <Field label="Email">
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
+        </Field>
+        {mode === 'signup' && (
+          <Field label="Invite code" hint="Ask the banker for the code.">
+            <Input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
           </Field>
+        )}
+        {error && <Note tone="red">{friendlyError(error)}</Note>}
+        <Button type="submit" loading={submitting} className="w-full">
+          {mode === 'signin' ? 'Sign in' : 'Create account'}
+        </Button>
+      </form>
 
-          <Field label="Password">
-            <Input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-              required
-              minLength={6}
-            />
-          </Field>
-
-          {mode === 'signup' && (
-            <div className="animate-rise">
-              <Field label="Invite code" hint="Ask the banker for the code.">
-                <Input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="Invite code" />
-              </Field>
-            </div>
-          )}
-
-          {error && (
-            <Notice tone="danger" role="alert" className="animate-fade">
-              {error}
-            </Notice>
-          )}
-
-          <Button type="submit" loading={submitting} className="w-full">
-            {mode === 'signin' ? 'Sign in' : 'Create account'}
-          </Button>
-        </form>
-      </div>
-
-      <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-ink-400">
-        <Icon name="lock" size={12} /> For bankers only. Members don’t need an account.
-      </p>
+      <p className="mt-6 text-[14px] text-ink-500">Accounts are for bankers. Members use the link their banker sends them.</p>
     </AuthShell>
   )
 }
 
-/**
- * The brand over the content card, on the plain page. The loading screen's
- * logo and title fly onto these two, so they only fade (no movement): the
- * splash measures where they'll sit while they're still hidden.
- */
+/** The front of the passbook, with whatever's needed to open it underneath. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-10">
-      <div className="mb-7 flex animate-[fade_0.45s_ease-out_backwards] flex-col items-center text-center">
-        <span data-splash-target="logo" className="mb-4 block">
-          <Logo size={64} />
-        </span>
-        <h1 data-splash-target="title" className="text-[26px] font-semibold tracking-[-0.02em] text-ink-900">
-          Partner Ledger
-        </h1>
-        <p className="mt-1.5 text-sm text-ink-500">Hands, payments, the pot and every draw — in one place.</p>
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:justify-center">
+      <div className="cover flex h-[15rem] shrink-0 flex-col justify-between p-6">
+        <Rosette className="absolute -right-20 -top-20 -z-10 h-80 w-80 text-white/30" />
+        <CycleRing cover size={52} stroke={9} segments={['due', 'done', 'done', 'done', 'done', 'done', 'done', 'done']} />
+        <div>
+          <h1 className="title text-[30px] !text-white">Partner Ledger</h1>
+          <p className="mt-1.5 text-[15px] text-white/75">Every hand, every payment, every draw.</p>
+        </div>
       </div>
-      <div className="animate-rise [animation-delay:80ms]">{children}</div>
+      <div className="mt-7">{children}</div>
     </div>
   )
 }

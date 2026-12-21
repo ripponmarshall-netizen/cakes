@@ -10,9 +10,9 @@ import { useConfirm } from '../ui/Confirm'
 import { Button, IconButton } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
-import { Notice } from '../ui/Notice'
+import { Note } from '../ui/Note'
 import { VoidDialog } from './VoidDialog'
-import { Avatar, type PartnerCtx } from './shared'
+import type { PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawShare) => void }) {
@@ -22,13 +22,14 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
   const [saving, setSaving] = useState(false)
   const [voiding, setVoiding] = useState<Payout | null>(null)
   const [moving, setMoving] = useState<number | null>(null)
+  const [reordering, setReordering] = useState(false)
   const { schedule, terms } = summary
   const memberById = new Map(members.map((m) => [m.id, m]))
   const shortfall = useMemo(() => projectedShortfall(partner, members), [partner, members])
 
   if (schedule.length === 0) {
     return (
-      <EmptyState icon="draw" title="No draws yet">
+      <EmptyState title="No draws yet">
         Each hand gets one draw; two half hands share one. Add members and the draw order appears here.
       </EmptyState>
     )
@@ -81,107 +82,82 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
 
   const paidCount = schedule.filter((x) => x.done).length
 
+  const allLocked = schedule.every((x) => x.locked)
+
   return (
-    <div className="space-y-4">
-      <div className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div className="min-w-0">
-          <p className="eyebrow">Each draw</p>
-          <p className="mono mt-0.5 text-lg font-semibold text-ink-900">
-            {formatMoney(terms.netPerDraw)}
-            {terms.feePerDraw > 0 && (
-              <span className="ml-1.5 font-sans text-xs font-medium tracking-normal text-ink-400">
-                {formatMoney(terms.grossPerDraw)} − {formatMoney(terms.feePerDraw)} fee
-              </span>
-            )}
-          </p>
-          <p className="num text-xs text-ink-500">
-            {paidCount} of {plural(schedule.length, 'draw')} paid
-            {perMonth !== 1 && (
-              <> · {Number.isInteger(perMonth) ? `${perMonth} a month` : `over ${plural(partner.term_months - skipped.length, 'month')}`}</>
-            )}
-            {gaps.length > 0 && <> · {plural(gaps.length, 'month')} with no draw</>}
+    <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="num min-w-0">
+          <p className="fig text-[24px] leading-[1.15] text-ink-900">{formatMoney(terms.netPerDraw)}</p>
+          <p className="mt-1 text-[14px] text-ink-500">
+            {terms.feePerDraw > 0 ? `each draw, after ${formatMoney(terms.feePerDraw)} fee` : 'each draw'}
           </p>
         </div>
-        <Button size="sm" variant="secondary" onClick={shuffle} loading={saving} disabled={schedule.every((s) => s.locked)}>
-          <Icon name="dice" size={15} /> Draw lots
-        </Button>
+        {!allLocked && (
+          <Button size="sm" variant={reordering ? 'primary' : 'secondary'} onClick={() => setReordering((v) => !v)} aria-pressed={reordering}>
+            {reordering ? 'Done' : 'Reorder'}
+          </Button>
+        )}
       </div>
+      <p className="num mt-4 pb-2.5 text-[14px] text-ink-500">
+        {paidCount} of {plural(schedule.length, 'draw')} paid
+        {perMonth !== 1 && (Number.isInteger(perMonth) ? `, ${perMonth} a month` : `, spread over ${plural(partner.term_months - skipped.length, 'month')}`)}
+        {gaps.length > 0 && `, ${plural(gaps.length, 'month')} with no draw`}
+      </p>
 
-      {shortfall && (
-        <Notice tone="warn">
-          Even if everyone pays on time, the pot is short for the month {shortfall.period} draw (up to{' '}
-          <strong className="num">{formatMoney(shortfall.short)}</strong>). Move a no-draw month earlier in partner settings, or plan to
-          front it.
-        </Notice>
+      {reordering && (
+        <Note className="animate-fade mb-4">
+          Use the arrows to swap neighbours, or tap a name to move that draw anywhere. Paid draws stay put, and two half hands sharing a draw move
+          together.
+          <Button size="sm" variant="secondary" onClick={shuffle} loading={saving} className="mt-3 flex bg-canvas">
+            <Icon name="shuffle" size={17} /> Draw lots
+          </Button>
+        </Note>
       )}
 
-      <ol className="card stagger divide-y divide-line-soft overflow-hidden">
+      {shortfall && (
+        <Note tone="gold" className="mb-4">
+          Even if everyone pays on time, the pot is short for the month {shortfall.period} draw, by up to {formatMoney(shortfall.short)}. Move a
+          no-draw month earlier in settings, or plan to front it.
+        </Note>
+      )}
+
+      <ol className="border-y border-line-soft py-1.5">
         {schedule.map((slot, i) => {
           const isNow = !slot.done && slot.period === summary.rawPeriod
           const overdue = !slot.done && slot.period < summary.rawPeriod
-          const [mon, yr] = periodLabel(partner.start_date, slot.period).split(' ')
           const who = slot.shares.map((s) => memberById.get(s.memberId)?.name ?? 'member').join(' & ')
           return (
             <Fragment key={slot.index}>
               {gapsBefore(i).map((m) => (
                 <NoDrawRow key={`gap-${m}`} startDate={partner.start_date} period={m} chosen={skipped.includes(m)} />
               ))}
-              <li
-                style={{ ['--i' as string]: i }}
-                className={`relative flex items-center gap-3 px-3 py-3.5 transition-colors sm:px-4 ${isNow ? 'bg-gradient-to-r from-accent-500/10 to-transparent' : overdue ? 'bg-rose-50/40' : ''}`}
-              >
-                {(isNow || overdue) && <span className={`absolute inset-y-0 left-0 w-1 ${overdue ? 'bg-rose-500' : 'bg-accent-600'}`} aria-hidden />}
-                <button
-                  type="button"
-                  disabled={slot.locked || saving}
-                  onClick={() => setMoving(i)}
-                  aria-label={
-                    slot.locked
-                      ? `Month ${slot.period}, ${mon} ${yr}: ${who} — ${slot.done ? 'paid' : 'part paid'}, locked`
-                      : `Month ${slot.period}, ${mon} ${yr}: move ${who}’s draw`
-                  }
-                  title={slot.locked ? 'Paid draws are locked' : 'Move this draw'}
-                  className={`flex w-12 shrink-0 flex-col items-center self-start rounded-2xl py-1.5 text-center ring-1 ring-inset tap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/70 ${
-                    slot.done
-                      ? 'bg-brand-50 text-brand-700 ring-brand-600/15'
-                      : isNow
-                        ? 'bg-surface text-accent-700 ring-accent-500/40 hover:ring-accent-500/70'
-                        : 'bg-ink-50 text-ink-600 ring-line hover:ring-ink-300'
-                  }`}
-                >
-                  {/* The cycle month number, with the calendar month under it ("3" alone over "Mar" reads like a date). */}
-                  <span className="text-[9.5px] font-medium opacity-60">Month</span>
-                  <span className="mono text-base font-semibold leading-tight">{slot.period}</span>
-                  <span className="whitespace-nowrap text-[9.5px] font-semibold opacity-70">
-                    {mon} ’{yr.slice(-2)}
-                  </span>
-                </button>
-                <div className="min-w-0 flex-1 space-y-2.5">
+              <li className="group flex gap-3">
+                <MonthMark startDate={partner.start_date} period={slot.period} state={slot.done ? 'done' : isNow || overdue ? 'due' : 'open'} />
+                <div className="min-w-0 flex-1 space-y-4 border-b border-line-soft py-3.5 group-last:border-0">
                   {slot.shares.map((share) => (
                     <ShareRow
-                      key={share.memberId}
+                      key={`${share.memberId}-${share.handNo}`}
                       share={share}
                       member={memberById.get(share.memberId)}
                       lone={slot.half && slot.shares.length === 1}
                       status={overdue ? 'overdue' : isNow ? 'now' : null}
                       onPay={() => onPay(share)}
                       onVoid={() => share.payout && setVoiding(share.payout)}
+                      onMove={reordering && !slot.locked && !saving ? () => setMoving(i) : undefined}
+                      reordering={reordering}
                     />
                   ))}
                 </div>
-                {!slot.locked ? (
-                  <div className="flex flex-col self-center">
-                    <ReorderButtons
-                      who={who}
-                      up={canSwap(i, i - 1) ? () => saveOrder(moveSlot(order, i, i - 1), 'Order updated') : undefined}
-                      down={canSwap(i, i + 1) ? () => saveOrder(moveSlot(order, i, i + 1), 'Order updated') : undefined}
-                      disabled={saving}
-                    />
+                {reordering && !slot.locked && (
+                  <div className="-ml-3 flex items-center border-b border-line-soft group-last:border-0">
+                    <IconButton label={`Move ${who} earlier`} disabled={saving || !canSwap(i, i - 1)} onClick={() => saveOrder(moveSlot(order, i, i - 1), 'Order updated')}>
+                      <Icon name="arrow-up" size={22} />
+                    </IconButton>
+                    <IconButton label={`Move ${who} later`} disabled={saving || !canSwap(i, i + 1)} onClick={() => saveOrder(moveSlot(order, i, i + 1), 'Order updated')} className="-ml-1.5 -mr-2.5">
+                      <Icon name="chevron-down" size={22} />
+                    </IconButton>
                   </div>
-                ) : (
-                  <span className="flex w-7 justify-center self-center text-ink-300" title="Paid draws are locked">
-                    <Icon name="lock" size={13} />
-                  </span>
                 )}
               </li>
             </Fragment>
@@ -191,10 +167,6 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
           <NoDrawRow key={`gap-${m}`} startDate={partner.start_date} period={m} chosen={skipped.includes(m)} />
         ))}
       </ol>
-      <p className="px-4 text-center text-xs leading-relaxed text-ink-400">
-        Tap a month to move that draw anywhere, or use the arrows to swap neighbours. Paid draws are locked. Two half hands share one
-        draw and move together.
-      </p>
 
       <MoveDrawModal
         slots={schedule}
@@ -222,19 +194,37 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
   )
 }
 
-/** A month where everyone pays and nobody draws. */
-function NoDrawRow({ startDate, period, chosen }: { startDate: string; period: number; chosen: boolean }) {
+const dots = {
+  done: 'border-brand-600 bg-brand-600',
+  due: 'border-accent-500 bg-accent-500',
+  open: 'border-ink-300 bg-canvas',
+  none: 'border-ink-200 bg-canvas !h-[7px] !w-[7px] !border-[1.5px]',
+}
+
+/** The month, and its dot on the line that runs down the cycle. */
+function MonthMark({ startDate, period, state }: { startDate: string; period: number; state: keyof typeof dots }) {
   const [mon, yr] = periodLabel(startDate, period).split(' ')
   return (
-    <li className="flex items-center gap-3 bg-ink-50/50 px-3 py-2.5 sm:px-4">
-      <span className="flex w-12 shrink-0 flex-col items-center text-center text-ink-400">
-        <span className="mono text-sm font-semibold leading-tight">{period}</span>
-        <span className="whitespace-nowrap text-[9.5px] font-semibold">
-          {mon} ’{yr.slice(-2)}
-        </span>
-      </span>
-      <p className="min-w-0 flex-1 text-xs text-ink-500">
-        <span className="font-semibold text-ink-600">No draw</span> · everyone still pays{chosen ? '' : ' (draws are spread over the cycle)'}
+    <>
+      <div className={`num w-[3.1rem] shrink-0 text-[14px] leading-[1.45] ${state === 'none' ? 'py-2.5' : 'py-3.5'}`}>
+        <span className={`block ${state === 'none' ? 'text-ink-500' : 'font-semibold text-ink-900'}`}>{mon}</span>
+        {state !== 'none' && <span className="block text-ink-500">{yr}</span>}
+      </div>
+      <div className="relative flex w-3 shrink-0 justify-center" aria-hidden>
+        <span className="absolute inset-y-0 w-px bg-line group-first:top-6 group-last:bottom-auto group-last:h-6" />
+        <span className={`relative h-3 w-3 rounded-full border-2 ${dots[state]} ${state === 'none' ? 'mt-[17px]' : 'mt-[18px]'}`} />
+      </div>
+    </>
+  )
+}
+
+/** A month where everyone pays and nobody draws. */
+function NoDrawRow({ startDate, period, chosen }: { startDate: string; period: number; chosen: boolean }) {
+  return (
+    <li className="group flex gap-3">
+      <MonthMark startDate={startDate} period={period} state="none" />
+      <p className="min-w-0 flex-1 border-b border-line-soft py-2.5 text-[14px] text-ink-500 group-last:border-0">
+        No draw, everyone still pays{chosen ? '' : ' (draws are spread out)'}
       </p>
     </li>
   )
@@ -247,6 +237,8 @@ function ShareRow({
   status,
   onPay,
   onVoid,
+  onMove,
+  reordering,
 }: {
   share: DrawShare
   member: Member | undefined
@@ -254,60 +246,47 @@ function ShareRow({
   status: 'overdue' | 'now' | null
   onPay: () => void
   onVoid: () => void
+  onMove?: () => void
+  reordering: boolean
 }) {
   if (!member) return null
   const multi = Number(member.hands) > 1
-  return (
-    <div className="flex items-center gap-3">
-      <span className="hidden sm:block">
-        <Avatar name={member.name} id={member.id} size="sm" />
+  const text = (
+    <>
+      <span className="block font-medium text-ink-900">{member.name}</span>
+      <span className="num block text-[14px] text-ink-500">
+        {share.payout ? (
+          <>
+            <span className="font-medium text-brand-700">Paid {formatMoney(share.payout.net)}</span> on {formatShortDate(share.payout.paid_on)}
+          </>
+        ) : (
+          formatMoney(share.net)
+        )}
+        {share.half ? ', ½ hand' : multi && `, hand ${share.handNo}`}
+        {!share.payout && lone && ', no one to share with yet'}
+        {status === 'overdue' && !share.payout && <span className="font-medium text-rose-600">, overdue</span>}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-1.5 text-[14.5px] font-semibold text-ink-900">
-          <span className="truncate">{member.name}</span>
-          {multi && !share.half && <span className="shrink-0 text-xs font-medium text-ink-400">hand {share.handNo}</span>}
-        </p>
-        <p className="text-xs text-ink-500">
-          {share.payout ? (
-            <span className="num inline-flex items-center gap-1 font-semibold text-brand-700">
-              <Icon name="check" size={12} className="tick" /> {formatMoney(share.payout.net)} · {formatShortDate(share.payout.paid_on)}
-            </span>
-          ) : (
-            <>
-              <span className="num">{formatMoney(share.net)}</span>
-              {share.half && <span className="font-semibold text-sky-700"> · ½ hand</span>}
-              {status === 'overdue' && <span className="font-semibold text-rose-600"> · overdue</span>}
-              {status === 'now' && <span className="font-semibold text-accent-700"> · this month</span>}
-              {lone && <span className="text-ink-400"> · no partner yet</span>}
-            </>
-          )}
-        </p>
-      </div>
-      {share.payout ? (
-        <IconButton label={`Void ${member.name}’s payout`} onClick={onVoid} plain className="hover:bg-rose-50 hover:text-rose-600">
-          <Icon name="undo" size={16} />
+    </>
+  )
+  return (
+    <div className="flex min-h-[2.6rem] items-center gap-3">
+      {onMove ? (
+        <button type="button" onClick={onMove} aria-label={`Move ${member.name}’s draw`} className="tap min-w-0 flex-1 text-left">
+          {text}
+        </button>
+      ) : (
+        <div className="min-w-0 flex-1">{text}</div>
+      )}
+      {reordering ? null : share.payout ? (
+        <IconButton label={`Void ${member.name}’s payout`} onClick={onVoid} className="-mr-2.5 !text-ink-400">
+          <Icon name="undo" size={18} />
         </IconButton>
       ) : (
-        <Button size="sm" variant={status ? 'accent' : 'secondary'} onClick={onPay} aria-label={`Pay out ${member.name} (${formatMoney(share.net)})`}>
-          Pay
+        <Button size="sm" variant={status ? 'accent' : 'ghost'} onClick={onPay} aria-label={`Pay out ${member.name} (${formatMoney(share.net)})`} className={status ? '' : '-mr-3.5'}>
+          Pay out
         </Button>
       )}
     </div>
-  )
-}
-
-function ReorderButtons({ who, up, down, disabled }: { who: string; up?: () => void; down?: () => void; disabled: boolean }) {
-  const cls =
-    'flex h-6 w-7 items-center justify-center rounded-lg text-ink-400 tap hover:bg-fill hover:text-ink-800 disabled:pointer-events-none disabled:opacity-20'
-  return (
-    <>
-      <button type="button" aria-label={`Move ${who} earlier`} title="Move earlier" onClick={up} disabled={!up || disabled} className={cls}>
-        <Icon name="arrow-up" size={15} />
-      </button>
-      <button type="button" aria-label={`Move ${who} later`} title="Move later" onClick={down} disabled={!down || disabled} className={cls}>
-        <Icon name="arrow-down" size={15} />
-      </button>
-    </>
   )
 }
 
@@ -331,7 +310,7 @@ function MoveDrawModal({
 }) {
   const shownFrom = useLast(from)
   if (shownFrom === null || !slots[shownFrom]) return null
-  const who = (s: DrawSlot) => s.shares.map((x) => names.get(x.memberId)?.name ?? '—').join(' & ')
+  const who = (s: DrawSlot) => s.shares.map((x) => names.get(x.memberId)?.name ?? 'Former member').join(' & ')
   // Moving across a paid draw would shift it, so only the open stretch around this draw is offered.
   let lo = shownFrom
   while (lo > 0 && !slots[lo - 1].locked) lo--
@@ -339,12 +318,8 @@ function MoveDrawModal({
   while (hi < slots.length - 1 && !slots[hi + 1].locked) hi++
   return (
     <Modal open={from !== null} onClose={onClose} title="Move draw" subtitle={who(slots[shownFrom])}>
-      {lo === hi && (
-        <Notice tone="neutral" icon="lock" className="mb-3">
-          Paid draws on both sides — there’s nowhere to move this one.
-        </Notice>
-      )}
-      <ol className="group-list mb-2">
+      {lo === hi && <Note className="mb-4">There are paid draws on both sides, so there’s nowhere to move this one.</Note>}
+      <ol className="rows">
         {slots.map((s, i) => {
           const allowed = i >= lo && i <= hi && i !== shownFrom
           return (
@@ -353,19 +328,13 @@ function MoveDrawModal({
                 type="button"
                 disabled={!allowed || saving}
                 onClick={() => onMove(i)}
-                className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition ${
-                  i === shownFrom ? 'bg-accent-500/10' : allowed ? 'hover:bg-ink-50 active:bg-ink-100' : 'opacity-45'
-                }`}
+                className={`tap flex w-full items-center gap-3 py-3 text-left ${allowed ? 'hover:bg-ink-50' : i === shownFrom ? '' : 'text-ink-400'}`}
               >
-                <span className="num w-20 shrink-0 font-semibold text-ink-800">{periodLabel(startDate, s.period)}</span>
-                <span className="min-w-0 flex-1 truncate text-ink-600">{who(s)}</span>
-                {s.locked ? (
-                  <Icon name="lock" size={13} className="shrink-0 text-ink-300" />
-                ) : i === shownFrom ? (
-                  <span className="shrink-0 text-xs font-semibold text-accent-700">Here now</span>
-                ) : allowed ? (
-                  <span className="shrink-0 text-xs font-semibold text-ink-900 underline underline-offset-[3px]">Move here</span>
-                ) : null}
+                <span className={`num w-20 shrink-0 ${allowed || i === shownFrom ? 'font-semibold text-ink-900' : ''}`}>{periodLabel(startDate, s.period)}</span>
+                <span className="min-w-0 flex-1 truncate">{who(s)}</span>
+                <span className="shrink-0 text-[14px]">
+                  {s.locked ? 'Paid' : i === shownFrom ? <span className="font-medium text-accent-700">Here now</span> : allowed ? <span className="font-semibold text-ink-900">Move here</span> : null}
+                </span>
               </button>
             </li>
           )

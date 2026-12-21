@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { canReachAsBanker, supabase } from './supabase'
 import { readCache, writeCache } from './cache'
 
 /*
@@ -141,6 +141,9 @@ export function classify(status: number, message: string): SendResult {
 }
 
 async function send(op: Op): Promise<SendResult> {
+  // Never as a signed-out visitor: the database would answer a void with
+  // "nothing to change", which looks saved, and the void would be lost.
+  if (!(await canReachAsBanker())) return { ok: false, retry: true, message: 'No signal' }
   const res =
     op.kind === 'insert'
       ? await supabase.from(op.table).upsert(op.rows, { onConflict: 'id', ignoreDuplicates: true })

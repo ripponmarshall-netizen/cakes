@@ -53,7 +53,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           </div>
         }
       >
-        <div className="pb-2 text-[15px] leading-relaxed text-ink-600">{shown?.message}</div>
+        <div className="num pb-1 text-[15px] text-ink-600">{shown?.message}</div>
       </Modal>
     </ConfirmContext.Provider>
   )
