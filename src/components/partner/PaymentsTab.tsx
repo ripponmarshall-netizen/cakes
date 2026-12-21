@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { arrearsByPeriod, periodRows, type PeriodRow } from '../../lib/calc'
-import { formatHands, formatMoney, methodLabels, monthNames, periodDay, periodLabel, plural, todayIso } from '../../lib/format'
+import { formatHands, formatMoney, formatShortDate, methodLabels, monthNames, periodDay, periodLabel, plural, todayIso } from '../../lib/format'
 import { firstName, normalizePhone, receiptMessage, waLink } from '../../lib/whatsapp'
 import { logMessage, outcomeMessage, recordPayments, undoPayments } from '../../lib/ledgerWrites'
 import { useAuth } from '../../context/AuthContext'
@@ -200,10 +200,12 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
                   <>
                     <span className="font-medium text-accent-700">{formatMoney(r.remaining)} left</span> of {formatMoney(r.due)}
                   </>
+                ) : r.status === 'paid' && r.entries.length > 0 ? (
+                  <PaidOn row={r} />
                 ) : (
                   formatMoney(r.due)
                 )}
-                {Number(r.member.hands) !== 1 && r.status !== 'partial' && <>, {formatHands(r.member.hands)}</>}
+                {Number(r.member.hands) !== 1 && r.status === 'unpaid' && <>, {formatHands(r.member.hands)}</>}
               </span>
               {earlierById.has(r.member.id) && <span className="block truncate text-[14px] text-rose-600">Also owes {monthNames(partner.start_date, earlierById.get(r.member.id)!)}</span>}
             </button>
@@ -246,5 +248,17 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
 
       <ContributionModal ctx={ctx} row={selected} period={current} onClose={() => setOpenRow(null)} />
     </div>
+  )
+}
+
+/** "J$10,000, Nov 2, Lynk": when, and how, the month was settled. */
+function PaidOn({ row }: { row: PeriodRow }) {
+  const last = row.entries.reduce((a, c) => (c.paid_on > a.paid_on ? c : a))
+  const methods = [...new Set(row.entries.map((c) => c.method))]
+  return (
+    <>
+      {formatMoney(row.due)}, {formatShortDate(last.paid_on)}
+      <span className="max-[359px]:hidden">, {methods.length > 1 ? 'mixed' : methodLabels[methods[0]]}</span>
+    </>
   )
 }

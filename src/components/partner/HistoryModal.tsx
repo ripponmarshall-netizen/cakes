@@ -116,7 +116,7 @@ export function HistoryModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: bo
   return (
     <Modal open={open} onClose={onClose} title="History" subtitle="Every change, newest first. It can’t be edited.">
       {error ? (
-        <Note tone="red">{error}</Note>
+        <Note tone="red" role="alert">{error}</Note>
       ) : !entries ? (
         <Spinner />
       ) : entries.length === 0 ? (

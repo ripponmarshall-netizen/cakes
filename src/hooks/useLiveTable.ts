@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { readCache, writeCache } from '../lib/cache'
+import { readCache, writeCacheLater } from '../lib/cache'
 import { mergeRows, outbox } from '../lib/outbox'
 import { friendlyError, NO_SIGNAL } from '../lib/errors'
 import { canReachAsBanker, supabase } from '../lib/supabase'
@@ -72,7 +72,9 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
       setReady(true)
       setRows(all)
       setAsOf(startedAt)
-      writeCache(cacheKey, all)
+      // The offline copy is written when the phone is idle: serialising a
+      // whole table on every refresh would hold up the screen it's drawing.
+      writeCacheLater(cacheKey, all)
     }
     setLoading(false)
   }, [table, orderBy, column, value, skip, cacheKey])
@@ -98,8 +100,8 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
     setLoading(!cached)
     load()
     window.addEventListener('online', loadSoon)
-    // iOS drops the live connection while the app is in the background, and
-    // changes made meanwhile are never replayed: fetch again on return.
+    // Back from the background (an installed iPhone app is frozen there): the
+    // realtime socket was dropped and doesn't replay what it missed.
     const onVisible = () => {
       if (document.visibilityState === 'visible') loadSoon()
     }
@@ -122,6 +124,8 @@ export function useLiveTable<T>(table: string, { filter, orderBy = 'created_at' 
         joined = true
       })
     return () => {
+      // A load still in flight belongs to a screen that's gone (or a user who signed out): drop it.
+      requestId.current++
       clearTimeout(timer.current)
       window.removeEventListener('online', loadSoon)
       document.removeEventListener('visibilitychange', onVisible)

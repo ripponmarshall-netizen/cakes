@@ -17,7 +17,7 @@ import { Note } from '../ui/Note'
 import { Rosette } from '../ui/Rosette'
 import { PageSkeleton } from '../ui/Skeleton'
 import { PartnerForm } from './PartnerForm'
-import { CoverStat, SectionHead } from './shared'
+import { CoverStats, SectionHead } from './shared'
 
 interface Row {
   partner: Partner
@@ -127,10 +127,14 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
                     ? `Should be ${formatMoney(totals.potIfPaidUp)}`
                     : 'Everyone is paid up'}
               </p>
-              <div className="mt-7 grid grid-cols-[repeat(3,auto)] justify-between gap-4 border-t border-white/20 pt-4">
-                <CoverStat label="Owed now" value={totals.behind} />
-                <CoverStat label="At risk" value={totals.exposure} />
-                <CoverStat label="Your fees" value={totals.feesEarned} sub={totals.feesProjected > totals.feesEarned ? `of ${formatMoney(totals.feesProjected)}` : undefined} />
+              <div className="mt-7 border-t border-white/20 pt-4">
+                <CoverStats
+                  stats={[
+                    { label: 'Owed now', value: totals.behind },
+                    { label: 'At risk', value: totals.exposure },
+                    { label: 'Your fees', value: totals.feesEarned, sub: totals.feesProjected > totals.feesEarned ? (money) => `of ${money(totals.feesProjected)}` : undefined },
+                  ]}
+                />
               </div>
             </section>
 

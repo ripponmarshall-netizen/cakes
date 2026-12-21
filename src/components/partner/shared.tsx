@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { formatMoney, formatMoneyShort } from '../../lib/format'
 import type { CashCount, Contribution, Member, Partner, Payout, Reminder } from '../../lib/types'
 import type { PartnerSummary } from '../../lib/calc'
 import { AnimatedMoney } from '../ui/AnimatedMoney'
@@ -46,14 +47,58 @@ export function Line({ label, value, sub, tone, strong }: { label: ReactNode; va
   )
 }
 
-/** The small figures along the foot of a cover. */
-export function CoverStat({ label, value, sub }: { label: string; value: number; sub?: string }) {
+export interface CoverStat {
+  label: string
+  value: number
+  /** A line under the figure, given the same way of writing amounts as the figure. */
+  sub?: (money: (n: number) => string) => string
+}
+
+/**
+ * The small figures along the foot of a cover. When the full amounts don't fit
+ * side by side they all switch to the short form (J$12.8M) together, rather
+ * than being cut off or run into each other.
+ */
+export function CoverStats({ stats }: { stats: CoverStat[] }) {
+  const row = useRef<HTMLDListElement>(null)
+  const probe = useRef<HTMLDivElement>(null)
+  const [short, setShort] = useState(false)
+
+  useLayoutEffect(() => {
+    const measure = () => setShort(!!row.current && !!probe.current && probe.current.offsetWidth > row.current.clientWidth)
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (row.current) ro.observe(row.current)
+    // The full amounts too: they change width with the figures and when the typeface arrives.
+    if (probe.current) ro.observe(probe.current)
+    return () => ro.disconnect()
+  }, [])
+
+  const money = short ? formatMoneyShort : formatMoney
+  const figure = 'mt-0.5 block text-[clamp(13px,4.1vw,17px)]'
+  const under = 'num mt-0.5 block text-[12.5px]'
   return (
-    <div className="min-w-0">
-      <p className="text-[13px] text-white/70">{label}</p>
-      <AnimatedMoney value={value} className="mt-0.5 block text-[clamp(13px,4.1vw,17px)] text-white" />
-      {sub && <p className="num mt-0.5 text-[12.5px] text-white/60">{sub}</p>}
-    </div>
+    <dl ref={row} className="relative flex justify-between gap-3 whitespace-nowrap">
+      {stats.map((s) => (
+        <div key={s.label}>
+          <dt className="text-[13px] text-white/70">{s.label}</dt>
+          <dd>
+            {short ? <span className={`fig ${figure} text-white`}>{money(s.value)}</span> : <AnimatedMoney value={s.value} className={`${figure} text-white`} />}
+            {s.sub && <span className={`${under} text-white/60`}>{s.sub(money)}</span>}
+          </dd>
+        </div>
+      ))}
+      {/* The full amounts, unseen, to measure against. */}
+      <div ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex w-max gap-3">
+        {stats.map((s) => (
+          <div key={s.label}>
+            <span className="block text-[13px]">{s.label}</span>
+            <span className={`fig ${figure}`}>{formatMoney(s.value)}</span>
+            {s.sub && <span className={under}>{s.sub(formatMoney)}</span>}
+          </div>
+        ))}
+      </div>
+    </dl>
   )
 }
 

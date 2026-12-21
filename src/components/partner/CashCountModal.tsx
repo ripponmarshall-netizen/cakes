@@ -31,7 +31,7 @@ export function CashCountModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: 
   const expected = summary.pot
   const countedN = counted.trim() === '' ? null : Number(counted)
   const diff = countedN === null || !Number.isFinite(countedN) ? null : Math.round((countedN - expected) * 100) / 100
-  const past = [...cashCounts].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const past = [...cashCounts].sort((a, b) => b.counted_on.localeCompare(a.counted_on) || b.created_at.localeCompare(a.created_at))
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -79,7 +79,7 @@ export function CashCountModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: 
         </div>
 
         {diff !== null && (
-          <Note tone={diff === 0 ? 'green' : diff > 0 ? 'gold' : 'red'} className="animate-fade">
+          <Note role="status" tone={diff === 0 ? 'green' : diff > 0 ? 'gold' : 'red'} className="animate-fade">
             {diff === 0
               ? 'Matches the ledger.'
               : diff > 0

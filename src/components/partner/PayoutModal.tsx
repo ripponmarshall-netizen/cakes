@@ -147,7 +147,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
       }
     >
       <form id="payout-form" onSubmit={submit} className="space-y-4">
-        {alreadyPaid && <Note tone="gold">This draw has just been paid by another banker. Nothing more to do here.</Note>}
+        {alreadyPaid && <Note tone="gold" role="alert">This draw has just been paid by another banker. Nothing more to do here.</Note>}
 
         {/* What they walk away with */}
         <div>
@@ -188,7 +188,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
             <MoneyInput value={fee} onChange={(e) => setFee(e.target.value)} />
           </Field>
         </div>
-        {!valid && grossN > 0 && <p className="-mt-2 text-[13px] font-medium text-rose-600">The fee can’t be more than the draw.</p>}
+        {!valid && grossN > 0 && <p role="alert" className="-mt-2 text-[13px] font-medium text-rose-600">The fee can’t be more than the draw.</p>}
 
         <MethodPicker method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
         <div className="grid grid-cols-2 gap-3">

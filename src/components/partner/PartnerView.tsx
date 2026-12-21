@@ -22,7 +22,7 @@ import { HistoryModal } from './HistoryModal'
 import { ExportModal } from './ExportModal'
 import { CashCountModal } from './CashCountModal'
 import { NextRoundModal } from './NextRoundModal'
-import { CoverStat, SectionHead, type PartnerCtx } from './shared'
+import { CoverStats, SectionHead, type PartnerCtx } from './shared'
 
 type Tab = 'payments' | 'draws' | 'members'
 
@@ -69,7 +69,8 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
   const behindCount = summary.members.filter((m) => m.behind > 0).length
   // Counted in draw slots (two half hands share one), matching the Draws tab.
   const drawsDone = summary.schedule.filter((s) => s.done).length
-  const lastCount = cashCounts.reduce<(typeof cashCounts)[number] | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null)
+  // By the day it was counted: a count can be entered a day or two late.
+  const lastCount = cashCounts.reduce<(typeof cashCounts)[number] | null>((a, c) => (!a || c.counted_on > a.counted_on || (c.counted_on === a.counted_on && c.created_at > a.created_at) ? c : a), null)
   const lastGap = lastCount ? Math.round((Number(lastCount.counted) - Number(lastCount.expected)) * 100) / 100 : 0
   // Offer the next round in the last month, and once the cycle is over.
   const nearEnd = status === 'complete' || (status === 'active' && period >= partner.term_months)
@@ -128,10 +129,14 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
                   : 'Everyone is paid up'}
           </p>
 
-          <div className="mt-6 grid grid-cols-[repeat(3,auto)] justify-between gap-4 border-t border-white/20 pt-4">
-            <CoverStat label="Collected" value={summary.collected} />
-            <CoverStat label="Paid out" value={summary.paidOutNet} sub={plural(drawsDone, 'draw')} />
-            <CoverStat label="Your fees" value={summary.feesEarned} sub={summary.feesProjected > summary.feesEarned ? `of ${formatMoney(summary.feesProjected)}` : undefined} />
+          <div className="mt-6 border-t border-white/20 pt-4">
+            <CoverStats
+              stats={[
+                { label: 'Collected', value: summary.collected },
+                { label: 'Paid out', value: summary.paidOutNet, sub: () => plural(drawsDone, 'draw') },
+                { label: 'Your fees', value: summary.feesEarned, sub: summary.feesProjected > summary.feesEarned ? (money) => `of ${money(summary.feesProjected)}` : undefined },
+              ]}
+            />
           </div>
         </section>
 
@@ -169,7 +174,7 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
               <Notice
                 title={lastGap === 0 ? 'Cash matched the ledger' : `Cash was ${formatMoney(Math.abs(lastGap))} ${lastGap < 0 ? 'short' : 'over'}`}
                 bad={lastGap < 0}
-                body={`Last counted ${timeAgo(lastCount.created_at)}.`}
+                body={`Last counted ${timeAgo(lastCount.counted_on)}.`}
                 onClick={() => setPanel('count')}
               />
             )}

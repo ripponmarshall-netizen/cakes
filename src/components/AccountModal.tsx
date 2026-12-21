@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
-import { formatDate } from '../lib/format'
+import { formatDay } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from './ui/Toast'
 import { useConfirm } from './ui/Confirm'
@@ -126,7 +126,7 @@ export function AccountModal({ open, onClose, name }: { open: boolean; onClose: 
                   {b.user_id === session?.user.id && <span className="font-normal text-ink-500"> (you)</span>}
                 </p>
                 <p className="truncate text-[13px] text-ink-500">
-                  {b.email}, since {formatDate(b.added_at.slice(0, 10))}
+                  {b.email}, since {formatDay(b.added_at)}
                 </p>
               </div>
               {bankers.length > 1 && (

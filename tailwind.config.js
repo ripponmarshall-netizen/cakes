@@ -5,6 +5,10 @@ const scale = (name, steps) => Object.fromEntries(steps.map((s) => [s, v(`${name
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // hover: styles only on devices that really hover. On iPhone a tap leaves
+  // :hover stuck on what was tapped (a button stays in its hover colour until
+  // you tap something else); presses are shown by .tap:active instead.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     // What each colour means is written up at the top of src/index.css. These
     // replace Tailwind's palette, so a colour outside the system won't compile.

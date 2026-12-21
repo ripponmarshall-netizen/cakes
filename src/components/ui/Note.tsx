@@ -11,9 +11,9 @@ const tones: Record<Tone, string> = {
 }
 
 /** An explanation or a warning beside what it's about. Warnings carry an icon; plain ones don't need it. */
-export function Note({ tone = 'plain', className = '', children }: { tone?: Tone; className?: string; children: ReactNode }) {
+export function Note({ tone = 'plain', className = '', role, children }: { tone?: Tone; className?: string; role?: 'alert' | 'status'; children: ReactNode }) {
   return (
-    <div className={`num flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[14px] leading-[1.45] ${tones[tone]} ${className}`}>
+    <div role={role} className={`num flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[14px] leading-[1.45] ${tones[tone]} ${className}`}>
       {(tone === 'gold' || tone === 'red') && <Icon name="alert" size={17} className="mt-[1.5px] shrink-0" />}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
