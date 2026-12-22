@@ -34,6 +34,8 @@ export function PublicStatement({ token }: { token: string }) {
   useEffect(() => {
     let active = true
     setError(null)
+    // Never leave the last link's member on screen under a new one.
+    setData(undefined)
     if (!token) return setData(null)
     supabase.rpc('member_statement', { p_token: token }).then(({ data, error }) => {
       if (!active) return

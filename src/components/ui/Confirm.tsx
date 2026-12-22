@@ -20,6 +20,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const resolver = useRef<(ok: boolean) => void>()
 
   const confirm = useCallback<ConfirmFn>((o) => {
+    // One question at a time: a second one answers the first with "no".
+    resolver.current?.(false)
     setOpts(o)
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve

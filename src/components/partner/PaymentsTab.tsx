@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { arrearsByPeriod, periodRows, type PeriodRow } from '../../lib/calc'
 import { formatHands, formatMoney, formatShortDate, methodLabels, monthNames, periodDay, periodLabel, plural, todayIso } from '../../lib/format'
 import { firstName, normalizePhone, receiptMessage, waLink } from '../../lib/whatsapp'
@@ -6,11 +6,15 @@ import { logMessage, outcomeMessage, recordPayments, undoPayments } from '../../
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../ui/Toast'
 import { useConfirm } from '../ui/Confirm'
-import { Button, IconButton } from '../ui/Button'
+import { AnimatedMoney } from '../ui/AnimatedMoney'
+import { Avatar } from '../ui/Avatar'
+import { Burst } from '../ui/Burst'
+import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
 import { ContributionModal, lastMethod } from './ContributionModal'
-import { ProgressBar, type PartnerCtx } from './shared'
+import { MonthStrip } from './MonthStrip'
+import { ProgressTrack, type PartnerCtx } from './shared'
 
 export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembers: () => void }) {
   const { partner, members, contributions, summary } = ctx
@@ -32,6 +36,28 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
   const open = rows.filter((r) => r.status !== 'paid')
   const draws = summary.schedule.filter((s) => s.period === current).flatMap((s) => s.shares)
   const selected = rows.find((r) => r.member.id === openRow) ?? null
+
+  // Ticks that turn while you watch pop in; ones already paid are simply there.
+  const [justPaid, setJustPaid] = useState<ReadonlySet<string>>(new Set())
+  // The month that has just been completed on this screen, for a small celebration.
+  const [party, setParty] = useState(0)
+  const seen = useRef({ period: current, open: open.length })
+  useEffect(() => {
+    const was = seen.current
+    if (rows.length > 0 && was.period === current && was.open > 0 && open.length === 0) setParty(current)
+    else if (was.period !== current || open.length > 0) setParty(0)
+    seen.current = { period: current, open: open.length }
+  }, [current, open.length, rows.length])
+
+  const months = useMemo(
+    () =>
+      Array.from({ length: T }, (_, i) => {
+        const all = periodRows(partner, members, contributions, i + 1)
+        const owed = all.reduce((n, r) => n + r.due, 0)
+        return { period: i + 1, paid: owed ? all.reduce((n, r) => n + Math.min(r.paid, r.due), 0) / owed : 0 }
+      }),
+    [partner, members, contributions, T],
+  )
 
   // Months other than this one that each member still owes, for the "also owes"
   // hint. Walks every month per member, so only when the data or month changes.
@@ -78,6 +104,7 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
         method: lastMethod(),
       }))
     if (!payments.length) return
+    setJustPaid((s) => new Set([...s, ...payments.map((p) => `${current}:${p.member_id}`)]))
     const one = payments.length === 1 ? rowsToPay.find((r) => r.remaining > 0)! : null
     const label = one ? `${formatMoney(one.remaining)} from ${one.member.name}` : `${payments.length} payments`
     const written = recordPayments(payments, label)
@@ -129,33 +156,35 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
+      <MonthStrip months={months} startDate={partner.start_date} value={current} now={summary.status === 'active' ? summary.period : 0} onChange={setPeriod} />
+
+      <div className="mt-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="title text-[24px]">{periodLabel(partner.start_date, current)}</h2>
+          <h2 className="title text-[24px] !text-blush">{periodLabel(partner.start_date, current)}</h2>
           <p className="num mt-1 text-[14px] text-ink-500">
             {when}, {current} of {T}. Due from {periodDay(partner.start_date, current)}.
           </p>
         </div>
-        <div className="-mr-2 -mt-1.5 flex">
-          <IconButton label="Previous month" onClick={() => setPeriod(current - 1)} disabled={current <= 1}>
-            <Icon name="chevron-left" size={24} />
-          </IconButton>
-          <IconButton label="Next month" onClick={() => setPeriod(current + 1)} disabled={current >= T}>
-            <Icon name="chevron-right" size={24} />
-          </IconButton>
-        </div>
+        {!isCurrent && summary.status === 'active' && (
+          <Button variant="secondary" size="sm" onClick={() => setPeriod(summary.period)}>
+            This month
+          </Button>
+        )}
       </div>
 
-      <div className="mb-2 mt-5 flex items-baseline justify-between gap-3 text-[14px] text-ink-500">
+      <div className="relative mt-4">
+        <ProgressTrack value={due ? paid / due : 0} label={`Paid for ${periodLabel(partner.start_date, current)}`} />
+        {party === current && <Burst key={party} />}
+      </div>
+      <div className="mt-1.5 flex items-baseline justify-between gap-3 text-[14px] text-ink-500">
         <span className="num">
-          <span className="fig text-[17px] text-ink-900">{formatMoney(paid)}</span> of {formatMoney(due)}
+          <AnimatedMoney value={paid} className="text-[17px] text-ink-900" /> of {formatMoney(due)}
         </span>
         <span className={`num ${paidCount === rows.length ? 'font-semibold text-brand-700' : ''}`}>{paidCount === rows.length ? 'All paid' : `${paidCount} of ${rows.length} paid`}</span>
       </div>
-      <ProgressBar value={due ? paid / due : 0} label={`Paid for ${periodLabel(partner.start_date, current)}`} />
 
       {summary.schedule.length > 0 && (
-        <p className="mt-4 flex items-start gap-2 text-[14px] text-ink-600">
+        <p className="mt-3 flex items-start gap-2 text-[14px] text-ink-600">
           <Icon name="draw" size={17} className="mt-[1.5px] shrink-0 text-accent-700" />
           {draws.length === 0 ? (
             <span>No draw this month. Payments go into the pot.</span>
@@ -175,73 +204,72 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
         </p>
       )}
 
-      <div className="mt-5 flex min-h-[2.25rem] items-center justify-between gap-3 pb-2.5">
-        {!isCurrent && summary.status === 'active' ? (
-          <Button variant="secondary" size="sm" onClick={() => setPeriod(summary.period)}>
-            Back to this month
-          </Button>
-        ) : (
-          <p className="text-[13.5px] text-ink-500">Tap a name for part payments and details.</p>
-        )}
+      <div className="mt-4 flex min-h-[2.5rem] items-center justify-between gap-3 pb-3">
+        <p className="text-[13.5px] leading-[1.35] text-ink-500">Tick when they pay. Tap a name for part payments.</p>
         {open.length > 1 && (
-          <Button variant="ghost" size="sm" onClick={payAll} className="-mr-3.5 !text-ink-900">
+          <Button variant="secondary" size="sm" onClick={payAll}>
             Mark all paid
           </Button>
         )}
       </div>
 
-      <ul className="rows">
+      <ul className="rows stagger">
         {rows.map((r) => (
           <li key={r.member.id} className="flex items-center gap-1">
-            <button type="button" onClick={() => setOpenRow(r.member.id)} className="tap min-w-0 flex-1 py-3 text-left">
-              <span className="block truncate font-medium text-ink-900">{r.member.name}</span>
-              <span className="num block text-[14px] text-ink-500">
-                {r.status === 'partial' ? (
-                  <>
-                    <span className="font-medium text-accent-700">{formatMoney(r.remaining)} left</span> of {formatMoney(r.due)}
-                  </>
-                ) : r.status === 'paid' && r.entries.length > 0 ? (
-                  <PaidOn row={r} />
-                ) : (
-                  formatMoney(r.due)
-                )}
-                {Number(r.member.hands) !== 1 && r.status === 'unpaid' && <>, {formatHands(r.member.hands)}</>}
+            <button type="button" onClick={() => setOpenRow(r.member.id)} className="tap flex min-w-0 flex-1 items-center gap-3 py-3 text-left">
+              <Avatar id={r.member.id} name={r.member.name} size={42} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-ink-900">{r.member.name}</span>
+                <span className="num block text-[14px] text-ink-500">
+                  {r.status === 'partial' ? (
+                    <>
+                      <span className="font-medium text-accent-700">{formatMoney(r.remaining)} left</span> of {formatMoney(r.due)}
+                    </>
+                  ) : r.status === 'paid' && r.entries.length > 0 ? (
+                    <PaidOn row={r} />
+                  ) : (
+                    formatMoney(r.due)
+                  )}
+                  {Number(r.member.hands) !== 1 && r.status === 'unpaid' && <>, {formatHands(r.member.hands)}</>}
+                </span>
+                {earlierById.has(r.member.id) && <span className="block truncate text-[14px] text-rose-600">Also owes {monthNames(partner.start_date, earlierById.get(r.member.id)!)}</span>}
               </span>
-              {earlierById.has(r.member.id) && <span className="block truncate text-[14px] text-rose-600">Also owes {monthNames(partner.start_date, earlierById.get(r.member.id)!)}</span>}
             </button>
-            {r.status === 'paid' ? (
-              <button
-                type="button"
-                onClick={() => setOpenRow(r.member.id)}
-                className="tap flex h-11 items-center gap-1.5 pl-3 text-[14px] font-semibold text-brand-700"
-                aria-label={`${r.member.name}: paid. See details`}
-              >
-                <Icon name="check" size={17} strokeWidth={2.25} /> Paid
-              </button>
-            ) : (
-              <>
-                {when !== 'Upcoming' && r.member.phone && normalizePhone(r.member.phone) && (
-                  <a
-                    href={waLink(
-                      r.member.phone,
-                      `Hi ${firstName(r.member.name)}, reminder for ${partner.name}: ${formatMoney(r.remaining)} for ${periodLabel(partner.start_date, current)} (month ${current}). Thanks!`,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => logMessage(partner.id, r.member.id, 'reminder')}
-                    aria-label={`Remind ${r.member.name} on WhatsApp`}
-                    title="Remind on WhatsApp"
-                    // Gives way on the narrowest phones so names aren't cut short; Remind covers it there.
-                    className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-400 hover:bg-ink-50 hover:text-ink-900 max-[359px]:hidden"
-                  >
-                    <Icon name="message" size={19} />
-                  </a>
+            {r.status !== 'paid' && when !== 'Upcoming' && r.member.phone && normalizePhone(r.member.phone) && (
+              <a
+                href={waLink(
+                  r.member.phone,
+                  `Hi ${firstName(r.member.name)}, reminder for ${partner.name}: ${formatMoney(r.remaining)} for ${periodLabel(partner.start_date, current)} (month ${current}). Thanks!`,
                 )}
-                <Button size="sm" variant="secondary" onClick={() => void markPaid([r])} aria-label={`Mark ${r.member.name} paid (${formatMoney(r.remaining)})`}>
-                  Mark paid
-                </Button>
-              </>
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => logMessage(partner.id, r.member.id, 'reminder')}
+                aria-label={`Remind ${r.member.name} on WhatsApp`}
+                title="Remind on WhatsApp"
+                // Gives way on the narrowest phones so names aren't cut short; Remind covers it there.
+                className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-ink-400 hover:bg-ink-50 hover:text-ink-900 max-[359px]:hidden"
+              >
+                <Icon name="message" size={19} />
+              </a>
             )}
+            {/* The same disc either way: hollow until they pay, then it fills. */}
+            <button
+              type="button"
+              onClick={() => (r.status === 'paid' ? setOpenRow(r.member.id) : void markPaid([r]))}
+              aria-label={r.status === 'paid' ? `${r.member.name}: paid. See details` : `Mark ${r.member.name} paid (${formatMoney(r.remaining)})`}
+              title={r.status === 'paid' ? 'Paid' : 'Mark paid'}
+              className="tap -mr-1.5 flex h-12 w-12 shrink-0 items-center justify-center"
+            >
+              {r.status === 'paid' ? (
+                <span key="on" className={`flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-canvas ${justPaid.has(`${current}:${r.member.id}`) ? 'animate-pop' : ''}`}>
+                  <Icon name="check" size={19} strokeWidth={3} />
+                </span>
+              ) : (
+                <span key="off" className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-accent-500 bg-raised text-ink-900">
+                  <Icon name="check" size={17} strokeWidth={2.5} />
+                </span>
+              )}
+            </button>
           </li>
         ))}
       </ul>
@@ -251,13 +279,13 @@ export function PaymentsTab({ ctx, onAddMembers }: { ctx: PartnerCtx; onAddMembe
   )
 }
 
-/** "J$10,000, Nov 2, Lynk": when, and how, the month was settled. */
+/** "Paid Nov 2, Lynk": when, and how, the month was settled. */
 function PaidOn({ row }: { row: PeriodRow }) {
   const last = row.entries.reduce((a, c) => (c.paid_on > a.paid_on ? c : a))
   const methods = [...new Set(row.entries.map((c) => c.method))]
   return (
     <>
-      {formatMoney(row.due)}, {formatShortDate(last.paid_on)}
+      <span className="font-medium text-brand-700">Paid</span> {formatShortDate(last.paid_on)}
       <span className="max-[359px]:hidden">, {methods.length > 1 ? 'mixed' : methodLabels[methods[0]]}</span>
     </>
   )

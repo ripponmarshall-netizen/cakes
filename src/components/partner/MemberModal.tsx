@@ -11,6 +11,7 @@ import { useConfirm } from '../ui/Confirm'
 import { Modal } from '../ui/Modal'
 import { Button, LinkButton } from '../ui/Button'
 import { Field, Input, Textarea } from '../ui/Input'
+import { Avatar } from '../ui/Avatar'
 import { Icon } from '../ui/Icon'
 import { Badge } from '../ui/Badge'
 import { Note } from '../ui/Note'
@@ -145,7 +146,7 @@ export function MemberModal({
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input type="number" inputMode="decimal" min={0.5} max={50} step={0.5} value={hands} onChange={(e) => setHands(e.target.value)} className="num font-semibold" required />
-          <span role="group" aria-label="Quick pick" className="flex rounded-xl bg-ink-100 p-1">
+          <span role="group" aria-label="Quick pick" className="flex rounded-full bg-ink-100 p-1">
             {['0.5', '1', '1.5', '2'].map((h) => (
               <button
                 key={h}
@@ -153,7 +154,7 @@ export function MemberModal({
                 onClick={() => setHands(h)}
                 aria-label={formatHands(Number(h))}
                 aria-pressed={Number(hands) === Number(h)}
-                className={`tap num min-w-[2.6rem] rounded-lg px-2 text-[14px] font-semibold ${
+                className={`tap num min-w-[2.6rem] rounded-full px-2 text-[14px] font-semibold ${
                   Number(hands) === Number(h) ? 'bg-knob text-ink-900 shadow-thumb' : 'text-ink-500 hover:text-ink-900'
                 }`}
               >
@@ -246,6 +247,7 @@ export function MemberModal({
         ) : (
           <div key="detail" className="animate-fade">
             <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Avatar id={member.id} name={member.name} size={48} className="animate-pop" />
               <StandingBadge m={s} />
               {s.behind > 0 && <span className="text-[14px] text-ink-500">{reminded ? `Reminded ${timeAgo(reminded)}` : 'Not reminded yet'}</span>}
               {member.phone && (
@@ -302,7 +304,7 @@ export function MemberModal({
             {member.notes && (
               <>
                 <SectionHead title="Notes" className="mt-7" />
-                <p className="whitespace-pre-line border-t border-line-soft pt-3 text-ink-600">{member.notes}</p>
+                <p className="whitespace-pre-line panel px-4 py-3.5 text-ink-700">{member.notes}</p>
               </>
             )}
 

@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { moveSlot, noDrawMonths, projectedShortfall, scheduleOrder, shuffleUnpaid, type DrawShare, type DrawSlot } from '../../lib/calc'
+import { deductionsOf, moveSlot, noDrawMonths, projectedShortfall, scheduleOrder, shuffleUnpaid, toCents, type DrawShare, type DrawSlot } from '../../lib/calc'
 import { outcomeMessage, voidRow } from '../../lib/ledgerWrites'
 import { Modal } from '../ui/Modal'
 import { formatDate, formatMoney, formatShortDate, periodLabel, plural } from '../../lib/format'
@@ -9,6 +9,7 @@ import { useToast } from '../ui/Toast'
 import { useConfirm } from '../ui/Confirm'
 import { Button, IconButton } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
+import { Avatar } from '../ui/Avatar'
 import { Icon } from '../ui/Icon'
 import { Note } from '../ui/Note'
 import { VoidDialog } from './VoidDialog'
@@ -16,7 +17,7 @@ import type { PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawShare) => void }) {
-  const { partner, members, summary, refresh } = ctx
+  const { partner, members, contributions, summary, refresh } = ctx
   const { toast } = useToast()
   const confirm = useConfirm()
   const [saving, setSaving] = useState(false)
@@ -63,6 +64,8 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
   async function voidPayout(reason: string): Promise<boolean> {
     if (!voiding) return false
     const done = voidRow('payouts', voiding.id, reason, `Void of ${formatMoney(voiding.net)} payout`)
+    // The arrears taken out of this draw were never really collected.
+    for (const c of deductionsOf(voiding, contributions)) void voidRow('contributions', c.id, reason, `Void of ${formatMoney(c.amount)} taken from the draw`)
     toast('Payout voided', 'info')
     void done.then((o) => {
       const msg = outcomeMessage(o)
@@ -71,6 +74,7 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
     return true
   }
 
+  const taken = voiding ? deductionsOf(voiding, contributions).reduce((n, c) => n + toCents(c.amount), 0) / 100 : 0
   const skipped = noDrawMonths(partner)
   const perMonth = schedule.length / (partner.term_months - skipped.length)
   // Every month in the cycle without a draw — chosen, or left by spreading
@@ -109,7 +113,7 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
         <Note className="animate-fade mb-4">
           Use the arrows to swap neighbours, or tap a name to move that draw anywhere. Paid draws stay put, and two half hands sharing a draw move
           together.
-          <Button size="sm" variant="secondary" onClick={shuffle} loading={saving} className="mt-3 flex bg-canvas">
+          <Button size="sm" variant="secondary" onClick={shuffle} loading={saving} className="mt-3 flex">
             <Icon name="shuffle" size={17} /> Draw lots
           </Button>
         </Note>
@@ -122,7 +126,7 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
         </Note>
       )}
 
-      <ol className="border-y border-line-soft py-1.5">
+      <ol className="panel stagger px-3.5 py-1.5">
         {schedule.map((slot, i) => {
           const isNow = !slot.done && slot.period === summary.rawPeriod
           const overdue = !slot.done && slot.period < summary.rawPeriod
@@ -187,6 +191,7 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
           <>
             The record of {formatMoney(voiding.net)} paid to {memberById.get(voiding.member_id)?.name ?? 'this member'} on{' '}
             {formatDate(voiding.paid_on)} stops counting, and the draw opens again.
+            {taken > 0 && <> The {formatMoney(taken)} of arrears taken out of it goes back to being owed.</>}
           </>
         )}
       </VoidDialog>
@@ -194,25 +199,18 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
   )
 }
 
-const dots = {
-  done: 'border-brand-600 bg-brand-600',
-  due: 'border-accent-500 bg-accent-500',
-  open: 'border-ink-300 bg-canvas',
-  none: 'border-ink-200 bg-canvas !h-[7px] !w-[7px] !border-[1.5px]',
-}
-
-/** The month, and its dot on the line that runs down the cycle. */
-function MonthMark({ startDate, period, state }: { startDate: string; period: number; state: keyof typeof dots }) {
+/** The month, and its stretch of the line down the cycle that everyone drawing hangs on (see ShareRow). */
+function MonthMark({ startDate, period, state }: { startDate: string; period: number; state: 'done' | 'due' | 'open' | 'none' }) {
   const [mon, yr] = periodLabel(startDate, period).split(' ')
   return (
     <>
-      <div className={`num w-[3.1rem] shrink-0 text-[14px] leading-[1.45] ${state === 'none' ? 'py-2.5' : 'py-3.5'}`}>
+      <div className={`num w-[2.6rem] shrink-0 text-[14px] leading-[1.45] ${state === 'none' ? 'py-2.5' : 'py-3.5'}`}>
         <span className={`block ${state === 'none' ? 'text-ink-500' : 'font-semibold text-ink-900'}`}>{mon}</span>
         {state !== 'none' && <span className="block text-ink-500">{yr}</span>}
       </div>
-      <div className="relative flex w-3 shrink-0 justify-center" aria-hidden>
-        <span className="absolute inset-y-0 w-px bg-line group-first:top-6 group-last:bottom-auto group-last:h-6" />
-        <span className={`relative h-3 w-3 rounded-full border-2 ${dots[state]} ${state === 'none' ? 'mt-[17px]' : 'mt-[18px]'}`} />
+      <div className="relative flex w-10 shrink-0 flex-col items-center" aria-hidden>
+        <span className="absolute inset-y-0 w-0.5 bg-line group-first:top-6 group-last:bottom-auto group-last:h-6" />
+        {state === 'none' && <span className="relative mt-4 h-2.5 w-2.5 rounded-full border-2 border-line bg-well" />}
       </div>
     </>
   )
@@ -269,13 +267,22 @@ function ShareRow({
     </>
   )
   return (
-    <div className="flex min-h-[2.6rem] items-center gap-3">
+    // Wraps on narrow phones: a seven-figure draw and its button don't fit on one line.
+    <div className="relative flex min-h-[2.6rem] flex-wrap items-center gap-x-3 gap-y-1.5">
+      {/* On the line in the column to the left, level with its own row. */}
+      <Avatar
+        id={member.id}
+        name={member.name}
+        size={36}
+        done={!!share.payout}
+        className={`!absolute -left-[50px] top-0 ring-2 ${share.payout ? 'ring-brand-600' : status ? 'ring-accent-500' : 'ring-transparent'}`}
+      />
       {onMove ? (
-        <button type="button" onClick={onMove} aria-label={`Move ${member.name}’s draw`} className="tap min-w-0 flex-1 text-left">
+        <button type="button" onClick={onMove} aria-label={`Move ${member.name}’s draw`} className="tap min-w-[6.5rem] flex-1 text-left">
           {text}
         </button>
       ) : (
-        <div className="min-w-0 flex-1">{text}</div>
+        <div className="min-w-[6.5rem] flex-1">{text}</div>
       )}
       {reordering ? null : share.payout ? (
         <IconButton label={`Void ${member.name}’s payout`} onClick={onVoid} className="-mr-2.5 !text-ink-400">
@@ -328,7 +335,7 @@ function MoveDrawModal({
                 type="button"
                 disabled={!allowed || saving}
                 onClick={() => onMove(i)}
-                className={`tap flex w-full items-center gap-3 py-3 text-left ${allowed ? 'hover:bg-ink-50' : i === shownFrom ? '' : 'text-ink-400'}`}
+                className={`tap flex w-full items-center gap-3 py-3 text-left ${allowed ? '' : i === shownFrom ? '' : 'text-ink-400'}`}
               >
                 <span className={`num w-20 shrink-0 ${allowed || i === shownFrom ? 'font-semibold text-ink-900' : ''}`}>{periodLabel(startDate, s.period)}</span>
                 <span className="min-w-0 flex-1 truncate">{who(s)}</span>

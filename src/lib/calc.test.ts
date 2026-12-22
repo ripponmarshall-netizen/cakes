@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   arrearsByPeriod,
   buildSchedule,
+  deductionsOf,
   drawPeriod,
   drawsDueSoon,
   effectiveDrawOrder,
@@ -467,5 +468,36 @@ describe('no-draw months', () => {
     expect(s.cycleTotal).toBe(200000)
     expect(s.feesProjected).toBe(8000)
     expect(s.members[0].entitlementGross).toBe(50000)
+  })
+})
+
+describe('deductionsOf', () => {
+  const at = '2026-03-15T10:00:00Z'
+  const draw: Payout = { ...payout('a', 3, 40000, 2000), created_at: at }
+  const taken = (over: Partial<Contribution> = {}): Contribution => ({ ...contribution('a', 2, 10000), method: 'deduction', note: 'Taken from month 3 draw', created_at: at, ...over })
+
+  it('finds the arrears saved with a draw, and nothing else', () => {
+    const mine = taken()
+    const others = [
+      contribution('a', 1, 10000), // an ordinary payment
+      taken({ member_id: 'b' }),
+      taken({ voided_at: at }),
+      taken({ created_at: '2026-02-15T10:00:00Z', note: 'Taken from month 2 draw' }), // an earlier draw
+    ]
+    expect(deductionsOf(draw, [mine, ...others])).toEqual([mine])
+  })
+
+  it('still matches while one of the two is the phone’s own copy', () => {
+    const mine = taken({ created_at: '2026-03-15T09:59:58Z' })
+    expect(deductionsOf(draw, [mine])).toEqual([mine])
+  })
+
+  it('puts the pot back where it was once both are voided', () => {
+    const members = [member('a'), member('b', 1, 1)]
+    const before = [contribution('a', 1, 10000)]
+    const pot = summarizePartner(partner(), members, before, []).pot
+    const gone = { voided_at: at }
+    const after = [...before, ...deductionsOf(draw, [taken()]).map((c) => ({ ...c, ...gone }))]
+    expect(summarizePartner(partner(), members, after, [{ ...draw, ...gone }]).pot).toBe(pot)
   })
 })

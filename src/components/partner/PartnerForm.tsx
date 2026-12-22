@@ -67,7 +67,8 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
   const termN = Math.max(0, Math.floor(Number(term) || 0))
   const handN = Number(hand) || 0
   const feeN = Number(fee) || 0
-  const valid = name.trim() && handN > 0 && termN >= 1 && termN <= 120 && feeN >= 0 && (feeType === 'flat' || feeN <= 100)
+  const feeTooBig = feeType === 'flat' && handN > 0 && termN > 0 && feeN > handN * termN
+  const valid = name.trim() && handN > 0 && termN >= 1 && termN <= 120 && feeN >= 0 && (feeType === 'flat' ? !feeTooBig : feeN <= 100)
   const preview = partnerTerms({ hand_amount: handN, term_months: termN || 1, fee_type: feeType, fee_value: feeN })
   // Months past a shortened length drop out; at least one month has to draw.
   const skips = noDrawMonths({ term_months: termN, no_draw_months: noDraw })
@@ -181,7 +182,7 @@ export function PartnerForm({ open, onClose, partner, totalHands = 0, members = 
 
         <Field
           label="Banker fee (taken from each draw)"
-          hint={feeType === 'percent' && feeN > 100 ? <span className="font-medium text-rose-600">A percentage fee can’t be over 100%</span> : undefined}
+          hint={feeType === 'percent' && feeN > 100 ? <span className="font-medium text-rose-600">A percentage fee can’t be over 100%</span> : feeTooBig ? <span className="font-medium text-rose-600">The fee can’t be more than the draw ({formatMoney(preview.grossPerDraw)})</span> : undefined}
         >
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
             {feeType === 'flat' ? (

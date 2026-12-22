@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 
 // 16px text: anything smaller makes iOS Safari zoom the page in on focus.
 const fieldBase =
-  'block w-full rounded-xl border border-line bg-canvas px-3.5 py-3 text-base text-ink-900 placeholder:text-ink-300 transition-colors duration-150 hover:border-ink-300 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:text-ink-400'
+  'block w-full rounded-xl border border-line/70 bg-well px-3.5 py-3 text-base text-ink-900 placeholder:text-ink-300 transition-colors duration-150 hover:border-ink-300 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:text-ink-400'
 
 /**
  * A labelled form control. Pass `group` when the child is a set of buttons
@@ -61,7 +61,7 @@ export function Toggle({
   children?: ReactNode
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-4 border-y border-line-soft py-4">
+    <label className="flex cursor-pointer items-center gap-4 panel px-4 py-4">
       <span className="min-w-0 flex-1">
         <span className="block font-medium text-ink-900">{title}</span>
         {children && <span className="mt-0.5 block text-[13px] leading-[1.4] text-ink-500">{children}</span>}
@@ -73,7 +73,7 @@ export function Toggle({
 
 /**
  * One choice out of a few. `md` is a segmented control inside forms; `lg` is
- * the partner's tab bar: words with a rule under the one you're on. The tab
+ * the partner's tab bar, a pill sliding along a dark track. The tab
  * bar is announced as tabs, the smaller ones as a radio group.
  */
 export function Segmented<T extends string>({
@@ -115,13 +115,13 @@ export function Segmented<T extends string>({
   }, [index, options.length])
 
   return (
-    <div ref={wrap} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} className={`relative isolate flex ${tabs ? 'gap-7' : 'rounded-xl bg-ink-100 p-1'}`}>
+    <div ref={wrap} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} className={`relative isolate flex rounded-full ${tabs ? 'bg-well p-1.5' : 'bg-ink-100 p-1'}`}>
       {/* Always the first child: the buttons are found as children[i + 1]. */}
       <span
         aria-hidden
-        className={`absolute left-0 ${settled ? 'transition-[transform,width] duration-200 ease-out' : ''} ${
-          tabs ? '-bottom-px h-[2.5px] bg-ink-900' : 'inset-y-1 -z-10 rounded-lg bg-knob shadow-thumb'
-        }`}
+        className={`absolute left-0 ${settled ? 'transition-[transform,width] duration-300 ease-spring' : ''} ${
+          tabs ? 'inset-y-1.5' : 'inset-y-1'
+        } -z-10 rounded-full bg-knob shadow-thumb`}
         style={mark ? { width: mark.width, transform: `translateX(${mark.left}px)` } : { opacity: 0 }}
       />
       {options.map((o) => {
@@ -142,8 +142,8 @@ export function Segmented<T extends string>({
               onChange(next.value)
               ;(wrap.current?.children[options.indexOf(next) + 1] as HTMLElement | undefined)?.focus()
             }}
-            className={`tap ${tabs ? 'title h-12 text-[17px]' : 'h-10 min-w-0 flex-1 truncate rounded-lg px-2.5 text-[14px] font-semibold'} ${
-              active ? '!text-ink-900' : '!text-ink-400 hover:!text-ink-700'
+            className={`tap min-w-0 flex-1 truncate rounded-full px-2.5 font-semibold ${tabs ? 'h-11 text-[15px]' : 'h-10 text-[14px]'} ${
+              active ? '!text-ink-900' : '!text-ink-500 hover:!text-ink-700'
             }`}
           >
             {o.label}

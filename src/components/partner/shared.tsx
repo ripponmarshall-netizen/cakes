@@ -3,6 +3,8 @@ import { formatMoney, formatMoneyShort } from '../../lib/format'
 import type { CashCount, Contribution, Member, Partner, Payout, Reminder } from '../../lib/types'
 import type { PartnerSummary } from '../../lib/calc'
 import { AnimatedMoney } from '../ui/AnimatedMoney'
+import { DotTrack } from '../ui/DotTrack'
+import type { Tint } from '../ui/Avatar'
 
 /** Everything a partner tab needs. */
 export interface PartnerCtx {
@@ -27,7 +29,7 @@ export function lastReminded(reminders: Reminder[], memberId: string): string | 
 export function SectionHead({ title, right, className = '' }: { title: string; right?: ReactNode; className?: string }) {
   return (
     <div className={`flex min-h-[2.25rem] items-center justify-between gap-4 pb-2.5 ${className}`}>
-      <h2 className="title text-[19px]">{title}</h2>
+      <h2 className="title text-[19px] !text-blush">{title}</h2>
       {right && <div className="num shrink-0 text-[14px] text-ink-500">{right}</div>}
     </div>
   )
@@ -47,7 +49,7 @@ export function Line({ label, value, sub, tone, strong }: { label: ReactNode; va
   )
 }
 
-export interface CoverStat {
+export interface Stat {
   label: string
   value: number
   /** A line under the figure, given the same way of writing amounts as the figure. */
@@ -55,11 +57,11 @@ export interface CoverStat {
 }
 
 /**
- * The small figures along the foot of a cover. When the full amounts don't fit
- * side by side they all switch to the short form (J$12.8M) together, rather
- * than being cut off or run into each other.
+ * Three small figures in a dark panel. When the full amounts don't fit side by
+ * side they all switch to the short form (J$12.8M) together, rather than being
+ * cut off or run into each other. `inCard` is the panel set into the bright card.
  */
-export function CoverStats({ stats }: { stats: CoverStat[] }) {
+export function Stats({ stats, inCard = false }: { stats: Stat[]; inCard?: boolean }) {
   const row = useRef<HTMLDListElement>(null)
   const probe = useRef<HTMLDivElement>(null)
   const [short, setShort] = useState(false)
@@ -77,36 +79,41 @@ export function CoverStats({ stats }: { stats: CoverStat[] }) {
   const money = short ? formatMoneyShort : formatMoney
   const figure = 'mt-0.5 block text-[clamp(13px,4.1vw,17px)]'
   const under = 'num mt-0.5 block text-[12.5px]'
+  const strong = inCard ? 'text-white' : 'text-ink-900'
+  const faint = inCard ? 'text-white/80' : 'text-ink-500'
   return (
-    <dl ref={row} className="relative flex justify-between gap-3 whitespace-nowrap">
-      {stats.map((s) => (
-        <div key={s.label}>
-          <dt className="text-[13px] text-white/70">{s.label}</dt>
-          <dd>
-            {short ? <span className={`fig ${figure} text-white`}>{money(s.value)}</span> : <AnimatedMoney value={s.value} className={`${figure} text-white`} />}
-            {s.sub && <span className={`${under} text-white/60`}>{s.sub(money)}</span>}
-          </dd>
-        </div>
-      ))}
-      {/* The full amounts, unseen, to measure against. */}
-      <div ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex w-max gap-3">
+    <div className={`rounded-2xl px-5 py-4 ${inCard ? 'bg-card-well' : 'bg-well'}`}>
+      <dl ref={row} className="relative flex justify-between gap-3 whitespace-nowrap">
         {stats.map((s) => (
           <div key={s.label}>
-            <span className="block text-[13px]">{s.label}</span>
-            <span className={`fig ${figure}`}>{formatMoney(s.value)}</span>
-            {s.sub && <span className={under}>{s.sub(formatMoney)}</span>}
+            <dt className={`text-[13px] ${faint}`}>{s.label}</dt>
+            <dd>
+              {short ? <span className={`fig ${figure} ${strong}`}>{money(s.value)}</span> : <AnimatedMoney value={s.value} className={`${figure} ${strong}`} />}
+              {s.sub && <span className={`${under} ${faint}`}>{s.sub(money)}</span>}
+            </dd>
           </div>
         ))}
-      </div>
-    </dl>
+        {/* The full amounts, unseen, to measure against. */}
+        <div ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex w-max gap-3">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <span className="block text-[13px]">{s.label}</span>
+              <span className={`fig ${figure}`}>{formatMoney(s.value)}</span>
+              {s.sub && <span className={under}>{s.sub(formatMoney)}</span>}
+            </div>
+          ))}
+        </div>
+      </dl>
+    </div>
   )
 }
 
-export function ProgressBar({ value, label }: { value: number; label: string }) {
-  const pct = Math.max(0, Math.min(1, value)) * 100
+/** How much of something is paid, as a dotted track with its knob at the mark. */
+export function ProgressTrack({ value, label, tint, size }: { value: number; label: string; tint?: Tint; size?: 'sm' | 'md' }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value || 0)) * 100)
   return (
-    <div className="h-1.5 overflow-hidden rounded-sm bg-ink-100" role="progressbar" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full bg-brand-600 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <DotTrack value={value} tint={tint} size={size} />
     </div>
   )
 }

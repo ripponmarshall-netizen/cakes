@@ -5,13 +5,13 @@ const onPage: Record<Segment, string> = {
   done: 'stroke-brand-600',
   due: 'stroke-accent-500',
   open: 'stroke-ink-200',
-  none: 'stroke-ink-100',
+  none: 'stroke-ink-200/40',
 }
 const onCover: Record<Segment, string> = {
-  done: 'stroke-white',
-  due: 'stroke-accent-500',
-  open: 'stroke-white/25',
-  none: 'stroke-white/10',
+  done: 'stroke-card-ink',
+  due: 'stroke-white',
+  open: 'stroke-card-ink/25',
+  none: 'stroke-card-ink/10',
 }
 
 /**
@@ -38,7 +38,8 @@ export function CycleRing({ segments, size, stroke, cover = false, children }: {
             strokeWidth={stroke}
             strokeDasharray={`${1 - gap} ${n - 1 + gap}`}
             strokeDashoffset={-(i + gap / 2)}
-            className={tone[s]}
+            strokeLinecap="butt"
+            className={`transition-[stroke] duration-500 ${tone[s]}`}
           />
         ))}
       </svg>

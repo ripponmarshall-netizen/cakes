@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { MemberSummary } from '../../lib/calc'
 import { formatDate, formatHands, formatMoney, periodLabel, plural } from '../../lib/format'
+import { Avatar, tintFor } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
 import { MemberModal } from './MemberModal'
-import { SectionHead, type PartnerCtx } from './shared'
+import { ProgressTrack, SectionHead, type PartnerCtx } from './shared'
 
 export function MembersTab({ ctx }: { ctx: PartnerCtx }) {
   const { partner, summary } = ctx
@@ -32,7 +33,7 @@ export function MembersTab({ ctx }: { ctx: PartnerCtx }) {
               <Icon name="plus" size={16} /> Add
             </Button>
           </div>
-          <ul className="rows">
+          <ul className="rows stagger">
             {summary.members.map((m) => (
               <MemberRow key={m.member.id} m={m} startDate={partner.start_date} rawPeriod={summary.rawPeriod} onOpen={() => setOpenId(m.member.id)} />
             ))}
@@ -72,13 +73,13 @@ function MemberRow({ m, startDate, rawPeriod, onOpen }: { m: MemberSummary; star
   const late = open.some((s) => s.period < rawPeriod)
   return (
     <li>
-      <button type="button" onClick={onOpen} className="tap flex w-full items-baseline justify-between gap-4 py-3.5 text-left hover:bg-ink-50">
+      <button type="button" onClick={onOpen} className="tap block w-full py-4 text-left">
+        <span className="flex items-center gap-3">
+        <Avatar id={m.member.id} name={m.member.name} size={44} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-ink-900">{m.member.name}</span>
           <span className="num block text-[14px] text-ink-500">
-            {formatHands(m.hands)}, {formatMoney(m.monthlyDue)} a month
-          </span>
-          <span className="num block text-[14px] text-ink-500">
+            {formatHands(m.hands)}.{' '}
             {drawn.length > 0 && <>Drew {drawn.map(month).join(', ')}</>}
             {drawn.length > 0 && open.length > 0 && '. '}
             {open.length > 0 && (
@@ -93,6 +94,14 @@ function MemberRow({ m, startDate, rawPeriod, onOpen }: { m: MemberSummary; star
           <span className="block">
             <RiskBadge m={m} />
           </span>
+        </span>
+        </span>
+        <span className="mt-3 block">
+          <ProgressTrack size="sm" value={m.termTotal ? m.paid / m.termTotal : 0} tint={tintFor(m.member.id)} label={`${m.member.name}: paid of the whole cycle`} />
+        </span>
+        <span className="num mt-1 flex justify-between text-[13px] text-ink-500">
+          <span>{formatMoney(m.paid)} in</span>
+          <span>{formatMoney(m.termTotal)}</span>
         </span>
       </button>
     </li>

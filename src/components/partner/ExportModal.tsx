@@ -26,7 +26,7 @@ export function ExportModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: boo
       <ul className="rows">
         {options.map((o) => (
           <li key={o.title}>
-            <button type="button" onClick={o.run} className="tap flex w-full items-center gap-4 py-4 text-left hover:bg-ink-50">
+            <button type="button" onClick={o.run} className="tap flex w-full items-center gap-4 py-4 text-left">
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-ink-900">{o.title}</span>
                 <span className="block text-[14px] text-ink-500">{o.body}</span>

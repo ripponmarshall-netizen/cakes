@@ -58,9 +58,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             onClick={() => dismiss(t.id)}
-            className={`pointer-events-auto flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl py-2 pl-4 text-[15px] font-medium shadow-pop ${
+            className={`pointer-events-auto flex w-full max-w-md cursor-pointer items-center gap-3 rounded-2xl py-2.5 pl-5 text-[15px] font-medium shadow-pop ${
               t.tone === 'error' ? 'bg-rose-600 text-canvas' : 'bg-ink-900 text-canvas'
-            } ${t.actions.length ? 'pr-2' : 'pr-4'} ${t.leaving ? 'animate-fade-out' : 'animate-toast-in'}`}
+            } ${t.actions.length ? 'pr-3' : 'pr-5'} ${t.leaving ? 'animate-fade-out' : 'animate-toast-in'}`}
           >
             {t.tone !== 'info' && <Icon name={t.tone === 'error' ? 'alert' : 'check'} size={18} className="shrink-0" />}
             <span className="min-w-0 flex-1 py-1">{t.message}</span>
@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   a.onClick()
                   dismiss(t.id)
                 }}
-                className="tap h-9 shrink-0 rounded-lg bg-canvas/15 px-3 text-[14px] font-semibold hover:bg-canvas/25"
+                className="tap h-9 shrink-0 rounded-full bg-canvas/15 px-3.5 text-[14px] font-semibold hover:bg-canvas/25"
               >
                 {a.label}
               </button>

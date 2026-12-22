@@ -4,20 +4,21 @@ import { drawsDueSoon, summarizePartner, toCents, type PartnerSummary } from '..
 import { downloadFile } from '../../lib/csv'
 import { formatDate, formatMoney, periodLabel, plural, todayIso } from '../../lib/format'
 import { cycleSegments } from '../../lib/ring'
+import { useToday } from '../../hooks/useToday'
 import { fetchAll } from '../../lib/fetchAll'
 import type { Partner } from '../../lib/types'
 import { useToast } from '../ui/Toast'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
-import { AnimatedMoney } from '../ui/AnimatedMoney'
+import { CardMoney } from '../ui/AnimatedMoney'
+import { Avatar } from '../ui/Avatar'
 import { CycleRing } from '../ui/CycleRing'
 import { LoadError } from '../ui/LoadError'
 import { Note } from '../ui/Note'
-import { Rosette } from '../ui/Rosette'
 import { PageSkeleton } from '../ui/Skeleton'
 import { PartnerForm } from './PartnerForm'
-import { CoverStats, SectionHead } from './shared'
+import { SectionHead, Stats } from './shared'
 
 interface Row {
   partner: Partner
@@ -28,6 +29,7 @@ const statusRank: Record<PartnerSummary['status'], number> = { active: 0, upcomi
 
 export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
   const ledger = useLedger()
+  const today = useToday()
   const { toast } = useToast()
   const [creating, setCreating] = useState(false)
   const [backingUp, setBackingUp] = useState(false)
@@ -45,7 +47,9 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
         })
         // Running partners first, then the ones still to start, finished ones last.
         .sort((a, b) => statusRank[a.summary.status] - statusRank[b.summary.status] || a.partner.start_date.localeCompare(b.partner.start_date)),
-    [ledger.partners, ledger.members, ledger.contributions, ledger.payouts],
+    // Also when the date changes: what's due depends on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ledger.partners, ledger.members, ledger.contributions, ledger.payouts, today],
   )
 
   // Summed in cents so many partners don't add up to J$0.30000000004.
@@ -77,7 +81,6 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
     setBackingUp(true)
     const [audit, reminders, cashCounts] = await Promise.all([fetchAll('audit_log'), fetchAll('reminders', 'created_at'), fetchAll('cash_counts', 'created_at')])
     setBackingUp(false)
-    if (audit.error) toast(`Backup saved without history: ${audit.error}`, 'error')
     const payload = {
       app: 'partner-ledger',
       exported_at: new Date().toISOString(),
@@ -90,6 +93,9 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
       audit_log: audit.data,
     }
     downloadFile(`partner-ledger-backup-${todayIso()}.json`, JSON.stringify(payload, null, 2), 'application/json')
+    const missing = [audit.error && 'history', cashCounts.error && 'cash counts', reminders.error && 'reminders'].filter(Boolean)
+    if (missing.length) toast(`Backup saved without ${missing.join(', ')}: ${audit.error || cashCounts.error || reminders.error}`, 'error')
+    else toast('Backup saved')
   }
 
   const owed = <T,>(xs: T[], pick: (x: T) => number) => formatMoney(xs.reduce((n, x) => n + toCents(pick(x)), 0) / 100)
@@ -115,37 +121,37 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
         // iPad in landscape: the totals and what needs doing on the left, the partners beside them.
         <div className="space-y-9 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-14 lg:space-y-0">
           <div className="space-y-9">
-            <section className="cover p-5 sm:p-7">
-              <Rosette className="absolute -right-24 -top-24 -z-10 h-80 w-80 text-white/[0.16]" />
-              <p className="text-[15px] text-white/75">Cash in hand</p>
-              {/* Scales down on narrow phones, so a seven-figure total stays inside the cover. */}
-              <AnimatedMoney value={totals.pot} className="mt-2 block text-[clamp(32px,11.2vw,48px)] leading-none text-white" />
-              <p className="num mt-3 text-[14px] text-white/75">
-                {negative > 0
-                  ? `${plural(negative, 'pot is', 'pots are')} below zero: more paid out than collected`
-                  : totals.behind > 0
-                    ? `Should be ${formatMoney(totals.potIfPaidUp)}`
-                    : 'Everyone is paid up'}
-              </p>
-              <div className="mt-7 border-t border-white/20 pt-4">
-                <CoverStats
-                  stats={[
-                    { label: 'Owed now', value: totals.behind },
-                    { label: 'At risk', value: totals.exposure },
-                    { label: 'Your fees', value: totals.feesEarned, sub: totals.feesProjected > totals.feesEarned ? (money) => `of ${money(totals.feesProjected)}` : undefined },
-                  ]}
-                />
+            <section className="card p-2">
+              <div className="px-4 pb-6 pt-4">
+                <p className="text-[15px] font-medium text-card-ink/85">Cash in hand</p>
+                <CardMoney value={totals.pot} taken={100} className="mt-2" />
+                <p className="num mt-3 text-[14px] text-card-ink/85">
+                  {negative > 0
+                    ? `${plural(negative, 'pot is', 'pots are')} below zero: more paid out than collected`
+                    : totals.behind > 0
+                      ? `Should be ${formatMoney(totals.potIfPaidUp)}`
+                      : 'Everyone is paid up'}
+                </p>
               </div>
+              <Stats
+                inCard
+                stats={[
+                  { label: 'Owed now', value: totals.behind },
+                  { label: 'At risk', value: totals.exposure },
+                  { label: 'Your fees', value: totals.feesEarned, sub: totals.feesProjected > totals.feesEarned ? (money) => `of ${money(totals.feesProjected)}` : undefined },
+                ]}
+              />
             </section>
 
             {dueSoon.length > 0 && (
               <section>
                 <SectionHead title="Draws to pay" right={owed(dueSoon, (d) => d.share.net)} />
-                <ul className="rows">
+                <ul className="rows stagger">
                   {dueSoon.map(({ partner, share, member, overdue }) => (
                     <LedgerRow
                       key={`${partner.id}-${share.slotIndex}-${share.memberId}`}
                       onClick={() => onOpen(partner.id)}
+                      id={share.memberId}
                       name={member?.name ?? 'Former member'}
                       sub={partner.name}
                       value={formatMoney(share.net)}
@@ -160,11 +166,12 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
             {owing.length > 0 && (
               <section>
                 <SectionHead title="Behind on payments" right={owed(owing, (o) => o.m.behind)} />
-                <ul className="rows">
+                <ul className="rows stagger">
                   {(allOwing ? owing : owing.slice(0, 6)).map(({ partner, m }) => (
                     <LedgerRow
                       key={m.member.id}
                       onClick={() => onOpen(partner.id)}
+                      id={m.member.id}
                       name={m.member.name}
                       sub={partner.name}
                       value={formatMoney(m.behind)}
@@ -191,7 +198,7 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
                 </Button>
               }
             />
-            <ul className="rows">
+            <ul className="rows stagger">
               {rows.map((r) => (
                 <PartnerRow key={r.partner.id} row={r} onOpen={() => onOpen(r.partner.id)} />
               ))}
@@ -201,7 +208,7 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
               type="button"
               onClick={backup}
               disabled={backingUp}
-              className="tap mt-6 flex min-h-[44px] items-center gap-2.5 text-left text-[14px] text-ink-500 hover:text-ink-900 disabled:opacity-50"
+              className="tap mt-5 flex min-h-[44px] items-center gap-2.5 text-left text-[14px] text-ink-500 hover:text-ink-900 disabled:opacity-50"
             >
               <Icon name="download" size={17} className="shrink-0" /> {backingUp ? 'Preparing the backup…' : 'Download a backup of everything'}
             </button>
@@ -214,10 +221,11 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-function LedgerRow({ name, sub, value, note, noteTone = '', onClick }: { name: string; sub: string; value: string; note?: string; noteTone?: string; onClick: () => void }) {
+function LedgerRow({ id, name, sub, value, note, noteTone = '', onClick }: { id: string; name: string; sub: string; value: string; note?: string; noteTone?: string; onClick: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onClick} className="tap flex w-full items-baseline justify-between gap-4 py-3 text-left hover:bg-ink-50">
+      <button type="button" onClick={onClick} className="tap flex w-full items-center gap-3 py-3 text-left">
+        <Avatar id={id} name={name} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-ink-900">{name}</span>
           <span className="block truncate text-[13.5px] text-ink-500">{sub}</span>
@@ -237,10 +245,10 @@ function PartnerRow({ row, onOpen }: { row: Row; onOpen: () => void }) {
     s.status === 'upcoming' ? `Starts ${formatDate(partner.start_date)}` : s.status === 'complete' ? 'Finished' : `Month ${s.period} of ${partner.term_months}`
   return (
     <li>
-      <button type="button" onClick={onOpen} className="tap flex w-full items-center gap-4 py-4 text-left hover:bg-ink-50">
+      <button type="button" onClick={onOpen} className="tap flex w-full items-center gap-4 py-4 text-left">
         <CycleRing segments={cycleSegments(partner, s)} size={46} stroke={6.5} />
         <span className="min-w-0 flex-1">
-          <span className="title block truncate text-[17px]">{partner.name}</span>
+          <span className="title line-clamp-2 break-words text-[17px]">{partner.name}</span>
           <span className="num mt-1 block text-[13.5px] text-ink-500">{when}</span>
         </span>
         <span className="shrink-0 text-right">

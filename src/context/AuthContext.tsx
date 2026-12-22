@@ -32,10 +32,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // signal to renew it. The stored sign-in is still good then, so the saved
     // ledger stays open; it's renewed once the connection is back.
     const accept = (next: Session | null) => setSession(next ?? storedSession())
-    supabase.auth.getSession().then(({ data }) => {
-      accept(data.session)
-      setLoading(false)
-    })
+    supabase.auth
+      .getSession()
+      .then(({ data }) => accept(data.session))
+      .catch(() => accept(null))
+      // Whatever happened, never leave the app on its loading screen.
+      .finally(() => setLoading(false))
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'SIGNED_OUT') setSession(null)

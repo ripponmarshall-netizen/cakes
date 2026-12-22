@@ -44,9 +44,11 @@ tests in `calc.test.ts` (`npm test`).
 
 - **Home dashboard** — across every partner: cash in hand, owed now, money at
   risk, your fees, the draws to pay, and who's behind.
-- **Payments** — month-by-month checklist. *Mark paid* in one tap (with
+- **Payments** — month-by-month checklist, with every month of the cycle in a
+  strip along the top. Tick someone as paid in one tap (with
   **Undo** and a WhatsApp **receipt** on the confirmation), *Mark all paid*,
-  or record part payments with method (cash / bank transfer / Lynk / other),
+  or drag a slider to
+  record part payments with method (cash / bank transfer / Lynk / other),
   reference, date and note. Each row shows earlier months still owed. One-tap
   WhatsApp nudge for anyone unpaid.
 - **Members** — whole or half hands, what they've paid, behind/ahead, what
@@ -60,6 +62,7 @@ tests in `calc.test.ts` (`npm test`).
 - **No deleting money** — payments and payouts are *voided* with a reason, not
   deleted, and amounts can't be edited. Every change lands in an **audit log**
   (*History*) written by the database, with who did it and when.
+  Voiding a payout also voids any arrears that were taken out of it.
 - **Reminders & statements** — *Remind* steps through everyone behind with a
   pre-written WhatsApp message (`wa.me` link; Jamaican numbers normalised to
   1-876). Every reminder is logged ("last reminded 3 days ago"). Each member
@@ -87,7 +90,7 @@ tests in `calc.test.ts` (`npm test`).
   connection records it once.
 - **Next round** — when a cycle ends, start the next one with the same
   members and settings in one step.
-- **Account** — tap your initials (top right) for light or dark, to add or
+- **Account** — tap your disc (top right) for the look (Dusk, light, or Auto to follow the phone), to add or
   remove co-bankers by email, and to sign out.
 - **Several partners** side by side, each with its own settings.
 - **Realtime sync** between bankers' devices.
