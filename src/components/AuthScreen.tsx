@@ -3,9 +3,9 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from './ui/Toast'
 import { Button } from './ui/Button'
 import { Field, Input, Segmented } from './ui/Input'
-import { CycleRing } from './ui/CycleRing'
+import { Icon, type IconName } from './ui/Icon'
+import { Logo } from './Logo'
 import { Note } from './ui/Note'
-import { Rosette } from './ui/Rosette'
 import { friendlyError } from '../lib/errors'
 
 const INVITE_CODE = import.meta.env.VITE_SIGNUP_INVITE_CODE as string
@@ -112,19 +112,32 @@ export function AuthScreen() {
   )
 }
 
-/** The front of the passbook, with whatever's needed to open it underneath. */
+const seats: { tint: string; icon: IconName }[] = [
+  { tint: 'bg-tint-sky', icon: 'coins' },
+  { tint: 'bg-tint-lilac', icon: 'check' },
+  { tint: 'bg-tint-salmon', icon: 'clock' },
+  { tint: 'bg-tint-butter', icon: 'draw' },
+]
+
+/** The bright card with the circle's seats hanging off it, and whatever's needed to get in underneath. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:justify-center">
-      <div className="cover flex h-[15rem] shrink-0 flex-col justify-between p-6">
-        <Rosette className="absolute -right-20 -top-20 -z-10 h-80 w-80 text-white/30" />
-        <CycleRing cover size={52} stroke={9} segments={['due', 'done', 'done', 'done', 'done', 'done', 'done', 'done']} />
+      <div className="card flex h-[14rem] shrink-0 animate-rise flex-col justify-between p-6 pr-[112px]">
+        <Logo size={48} />
         <div>
-          <h1 className="title text-[30px] !text-white">Partner Ledger</h1>
-          <p className="mt-1.5 text-[15px] text-white/75">Every hand, every payment, every draw.</p>
+          <h1 className="title text-[30px] !text-card-ink">Partner Ledger</h1>
+          <p className="mt-1.5 text-[15px] text-card-ink/80">Every hand, every payment, every draw.</p>
         </div>
+        <span className="stagger absolute -bottom-6 right-6 flex w-[66px] flex-col items-center rounded-[26px] bg-white py-3 shadow-pop" aria-hidden>
+          {seats.map((s, i) => (
+            <span key={s.icon} className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-white text-tint-ink ${s.tint} ${i ? '-mt-1.5' : ''}`}>
+              <Icon name={s.icon} size={19} />
+            </span>
+          ))}
+        </span>
       </div>
-      <div className="mt-7">{children}</div>
+      <div className="mt-12">{children}</div>
     </div>
   )
 }

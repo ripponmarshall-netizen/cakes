@@ -3,60 +3,78 @@
 @tailwind utilities;
 
 /*
- * The look: a passbook. One plain page ruled with hairlines, one deep-green
- * cover per screen, and colour that always means the same thing:
+ * The look: Dusk. Aubergine pages, darker wells pressed into them, and one
+ * apricot card per screen for the money that matters. Shapes are chunky and
+ * round, shadows are soft, and people are pastel discs. Colour on *status*
+ * always means the same thing:
  *
- *   green (brand)   paid, settled
- *   gold  (accent)  a draw: whose turn it is, money about to go out
- *   red   (rose)    owed or at risk
+ *   mint    (brand)   paid, settled
+ *   apricot (accent)  a draw: whose turn it is, money about to go out
+ *   coral   (rose)    owed or at risk
  *
- * Everything else is ink on paper. Colours are RGB channels so Tailwind's
- * opacity modifiers work. Light is the default; data-theme="dark" on <html>
- * swaps the set (chosen before first paint in index.html). Print is always light.
+ * A member's own pastel (Avatar, DotTrack) says who, never how they're doing.
+ * Colours are RGB channels so Tailwind's opacity modifiers work. The plain
+ * :root set is Light, which print always uses; data-theme="dark" on <html>
+ * is Dusk, the default (chosen before first paint in index.html).
  *
- *   canvas    the page                surface   sheets and anything raised over it
- *   ink-50    field and quiet fills   ink-100   tracks, with a knob on them
- *   line      around controls         line-soft between rows
- *   ink-500   secondary text          ink-400   faint text
+ *   canvas    the page                well      panels that hold lists, tab tracks, fields
+ *   surface   sheets                  raised    tiles, tickets and buttons standing up
+ *   card      the one bright card     card-well the dark panel set into it
+ *   ink-50    quiet fills             ink-100   slider and switch tracks
+ *   ink-500   secondary text          ink-400   faint text       blush  big titles
  */
 :root {
-  --canvas: 255 255 255;
-  --surface: 255 255 255;
+  --canvas: 236 232 222;
+  --surface: 236 232 222;
+  --well: 250 248 242;
+  --raised: 222 215 231;
   --knob: 255 255 255;
-  --cover: 14 59 44;
-  --primary: 14 59 44;
-  --primary-hover: 24 78 59;
-  --primary-ink: 255 255 255;
-  --line: 208 214 210;
-  --line-soft: 229 233 230;
-  --ink-50: 243 245 243; --ink-100: 232 236 233; --ink-200: 214 220 216; --ink-300: 164 173 168; --ink-400: 108 118 112; --ink-500: 91 101 95; --ink-600: 72 82 76; --ink-700: 52 62 56; --ink-800: 34 44 38; --ink-900: 18 28 23;
-  --brand-50: 233 244 237; --brand-100: 208 231 217; --brand-600: 27 122 75; --brand-700: 18 98 59;
-  --accent-50: 252 244 221; --accent-500: 240 188 59; --accent-600: 229 174 39; --accent-700: 122 84 0; --accent-ink: 35 26 4;
-  --rose-50: 252 237 234; --rose-500: 200 64 47; --rose-600: 184 50 34; --rose-700: 156 40 27;
-  --shadow-sheet: 0 -8px 40px rgb(10 25 18 / 0.18);
-  --shadow-pop: 0 1px 2px rgb(10 25 18 / 0.1), 0 12px 32px -8px rgb(10 25 18 / 0.28);
-  --shadow-thumb: 0 1px 2px rgb(10 25 18 / 0.16);
+  --blush: 74 66 107;
+  --card: 74 66 107;
+  --card-ink: 255 238 230;
+  --card-well: 55 48 85;
+  --primary: 62 54 94;
+  --primary-hover: 78 69 114;
+  --primary-ink: 255 238 230;
+  --line: 205 197 188;
+  --line-soft: 230 225 215;
+  --ink-50: 226 220 212; --ink-100: 218 211 203; --ink-200: 200 192 186; --ink-300: 142 133 154; --ink-400: 105 96 128; --ink-500: 94 85 119; --ink-600: 78 69 104; --ink-700: 66 57 92; --ink-800: 54 46 84; --ink-900: 43 35 71;
+  --brand-50: 209 232 219; --brand-100: 184 220 201; --brand-600: 28 118 84; --brand-700: 20 94 67;
+  --accent-50: 251 230 201; --accent-500: 240 184 120; --accent-600: 232 169 97; --accent-700: 130 76 12; --accent-ink: 47 40 76;
+  --rose-50: 249 217 210; --rose-500: 200 64 58; --rose-600: 180 46 44; --rose-700: 150 34 34;
+  --shadow-sheet: 0 -10px 44px rgb(47 40 76 / 0.28);
+  --shadow-pop: 0 14px 36px -8px rgb(47 40 76 / 0.45);
+  --shadow-thumb: 0 2px 6px rgb(47 40 76 / 0.22);
+  --shadow-tile: 0 6px 14px -6px rgb(47 40 76 / 0.32);
+  --shadow-card: 0 20px 34px -16px rgb(47 40 76 / 0.5);
   color-scheme: light;
 }
 
 @media screen {
   :root[data-theme='dark'] {
-    --canvas: 13 18 16;
-    --surface: 23 30 27;
-    --knob: 82 94 87;
-    --cover: 20 62 47;
-    --primary: 233 239 235;
-    --primary-hover: 255 255 255;
-    --primary-ink: 13 18 16;
-    --line: 58 69 63;
-    --line-soft: 38 47 42;
-    --ink-50: 30 38 34; --ink-100: 41 50 45; --ink-200: 56 67 61; --ink-300: 95 107 100; --ink-400: 139 150 144; --ink-500: 158 169 163; --ink-600: 183 192 187; --ink-700: 205 212 208; --ink-800: 222 228 224; --ink-900: 238 242 239;
-    --brand-50: 24 48 36; --brand-100: 30 64 47; --brand-600: 82 184 132; --brand-700: 118 205 160;
-    --accent-50: 54 44 17; --accent-500: 240 188 59; --accent-600: 250 205 92; --accent-700: 243 201 98; --accent-ink: 35 26 4;
-    --rose-50: 62 30 25; --rose-500: 236 110 92; --rose-600: 242 125 108; --rose-700: 247 152 138;
-    --shadow-sheet: 0 -8px 40px rgb(0 0 0 / 0.5);
-    --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
-    --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.4);
+    --canvas: 74 66 107;
+    --surface: 74 66 107;
+    --well: 55 48 85;
+    --raised: 92 83 132;
+    --knob: 92 83 132;
+    --blush: 255 222 211;
+    --card: 239 194 142;
+    --card-ink: 47 40 76;
+    --card-well: 74 66 107;
+    --primary: 255 226 214;
+    --primary-hover: 255 240 233;
+    --primary-ink: 47 40 76;
+    --line: 108 99 148;
+    --line-soft: 80 72 116;
+    --ink-50: 65 57 97; --ink-100: 47 40 75; --ink-200: 108 99 148; --ink-300: 152 143 186; --ink-400: 192 184 219; --ink-500: 207 200 229; --ink-600: 220 214 238; --ink-700: 233 228 246; --ink-800: 243 240 251; --ink-900: 255 255 255;
+    --brand-50: 58 88 104; --brand-100: 70 108 118; --brand-600: 134 222 183; --brand-700: 164 234 202;
+    --accent-50: 98 78 98; --accent-500: 239 194 142; --accent-600: 246 208 163; --accent-700: 250 214 170; --accent-ink: 47 40 76;
+    --rose-50: 108 62 92; --rose-500: 255 146 134; --rose-600: 255 170 159; --rose-700: 255 194 185;
+    --shadow-sheet: 0 -10px 44px rgb(24 18 44 / 0.6);
+    --shadow-pop: 0 16px 38px -8px rgb(24 18 44 / 0.7);
+    --shadow-thumb: 0 3px 8px rgb(24 18 44 / 0.4);
+    --shadow-tile: 0 8px 16px -6px rgb(24 18 44 / 0.5);
+    --shadow-card: 0 22px 36px -16px rgb(24 18 44 / 0.7);
     color-scheme: dark;
   }
 }
@@ -115,41 +133,125 @@
 }
 
 @layer components {
-  /* Titles and figures are set slightly wide, like the numerals on a banknote. */
   .title {
-    @apply font-semibold text-ink-900;
-    font-stretch: 108%;
-    letter-spacing: -0.012em;
+    @apply font-bold text-ink-900;
+    letter-spacing: -0.015em;
     line-height: 1.15;
   }
   .fig {
-    font-stretch: 110%;
-    font-weight: 600;
+    font-weight: 700;
     font-variant-numeric: tabular-nums lining-nums;
     letter-spacing: -0.02em;
   }
 
-  /* A ruled list: hairlines above, between and below. */
+  /* A list in its well: hairlines between, none around. */
   .rows {
-    @apply divide-y divide-line-soft border-y border-line-soft;
+    @apply divide-y divide-line-soft rounded-2xl bg-well px-4;
+  }
+  .panel {
+    @apply rounded-2xl bg-well;
   }
 
-  /* The passbook cover: the one block of colour on a screen. */
-  .cover {
-    @apply relative isolate overflow-hidden rounded-2xl bg-cover text-white;
+  /* The bright card: one per screen. */
+  .card {
+    @apply relative rounded-3xl bg-card text-card-ink shadow-card;
   }
 
-  /* Colour eases, and a press dims rather than moves. */
+  /* A press sinks and springs back. */
   .tap {
     transition:
       color 0.15s ease,
       background-color 0.15s ease,
       border-color 0.15s ease,
-      opacity 0.15s ease;
+      opacity 0.15s ease,
+      transform 0.35s cubic-bezier(0.34, 1.6, 0.5, 1);
   }
   .tap:active {
-    opacity: 0.6;
-    transition-duration: 0s;
+    transform: scale(0.95);
+    transition-duration: 0.15s, 0.15s, 0.15s, 0.15s, 0.08s;
+  }
+  /* Wide rows move less: the same scale on 350px would lurch. */
+  .tap.w-full:active,
+  .tap.flex-1:active {
+    transform: scale(0.98);
+  }
+
+  /* A sheet's buttons sit in a dark capsule; the quiet one is just its label. */
+  .dock {
+    @apply rounded-full bg-well p-1.5;
+  }
+  .dock .btn {
+    @apply rounded-full;
+  }
+  .dock .btn-secondary {
+    @apply bg-transparent shadow-none;
+  }
+
+  /*
+   * A ticket: two bites out of the sides at --cut, where the dashes run. The
+   * mask also eats box-shadows, so the shadow comes from whatever wraps it.
+   */
+  .ticket {
+    --cut: 3.5rem;
+    @apply rounded-2xl;
+    -webkit-mask:
+      radial-gradient(circle 10px at 0 var(--cut), transparent 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 10px at 100% var(--cut), transparent 96%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle 10px at 0 var(--cut), transparent 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 10px at 100% var(--cut), transparent 96%, #000) right / 51% 100% no-repeat;
+  }
+  .ticket-stub {
+    height: var(--cut);
+    border-color: color-mix(in srgb, currentColor 40%, transparent);
+    @apply mx-5 flex items-center justify-between gap-3 border-b border-dashed;
+  }
+
+  /* Children arrive one after another; the eighth on come together. */
+  .stagger > * {
+    animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .stagger > :nth-child(2) { animation-delay: 45ms; }
+  .stagger > :nth-child(3) { animation-delay: 90ms; }
+  .stagger > :nth-child(4) { animation-delay: 135ms; }
+  .stagger > :nth-child(5) { animation-delay: 180ms; }
+  .stagger > :nth-child(6) { animation-delay: 220ms; }
+  .stagger > :nth-child(7) { animation-delay: 255ms; }
+  .stagger > :nth-child(n + 8) { animation-delay: 285ms; }
+
+  /* Real range input laid, invisible, over a DotTrack: native drag, keys and VoiceOver. */
+  .range {
+    -webkit-appearance: none;
+    appearance: none;
+    touch-action: pan-y;
+    @apply absolute inset-x-0 -inset-y-2 z-10 m-0 h-auto w-full cursor-pointer opacity-0;
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 44px;
+    height: 44px;
+  }
+  .range:focus-visible + * {
+    outline: 2px solid rgb(var(--brand-600));
+    outline-offset: 4px;
+  }
+
+  .burst i {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    margin: -4px;
+    border-radius: 50%;
+    opacity: 0;
+    animation: burst 0.9s cubic-bezier(0.15, 0.7, 0.3, 1);
+  }
+  .no-bar {
+    scrollbar-width: none;
+  }
+  .no-bar::-webkit-scrollbar {
+    display: none;
   }
 
   input.switch {
@@ -199,7 +301,7 @@
   }
 
   .skeleton {
-    @apply rounded-lg bg-ink-100;
+    @apply rounded-xl bg-well;
     animation: breathe 1.4s ease-in-out infinite alternate;
   }
 }
@@ -251,8 +353,37 @@
   body.has-print-root > *:not(.print-root) {
     display: none !important;
   }
+  /* Paper has no wells: back to a plain ruled list. */
+  .rows {
+    padding: 0;
+    border-radius: 0;
+    border-block: 1px solid rgb(var(--line-soft));
+    background: none;
+  }
   @page {
     margin: 14mm;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Each piece flies out along its own --dx/--dy (Burst.tsx). */
+@keyframes burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
   }
 }
 

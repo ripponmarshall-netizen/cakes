@@ -83,6 +83,9 @@ export function useSheetDrag(
     const el = sheetRef.current
     if (!open || !el) return
     setFlung(false)
+    // Reopened before a flung sheet had unmounted: it would still be parked off screen.
+    el.style.transform = el.style.transition = ''
+    if (backdropRef.current) backdropRef.current.style.opacity = backdropRef.current.style.transition = ''
     let start: { x: number; y: number; base: number; scroller: HTMLElement | null } | null = null
     let dragging = false
     let offset = 0

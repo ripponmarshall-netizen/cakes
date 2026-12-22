@@ -13,6 +13,7 @@ import { Spinner } from './ui/Spinner'
 import { friendlyError } from '../lib/errors'
 import { SectionHead } from './partner/shared'
 import { outbox } from '../lib/outbox'
+import { Avatar } from './ui/Avatar'
 import { useTheme, type ThemePref } from '../hooks/useTheme'
 
 interface Banker {
@@ -97,15 +98,15 @@ export function AccountModal({ open, onClose, name }: { open: boolean; onClose: 
 
   return (
     <Modal open={open} onClose={onClose} title={name} subtitle={session?.user.email}>
-      <Field label="Appearance" group>
+      <Field label="Appearance" group hint={theme.pref === 'system' ? 'Dusk when your phone is in dark mode, light when it isn’t.' : undefined}>
         <Segmented
           label="Appearance"
           value={theme.pref}
           onChange={(v: ThemePref) => theme.choose(v)}
           options={[
-            { value: 'system', label: 'Auto' },
+            { value: 'dark', label: 'Dusk' },
             { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'system', label: 'Auto' },
           ]}
         />
       </Field>
@@ -120,6 +121,7 @@ export function AccountModal({ open, onClose, name }: { open: boolean; onClose: 
         <ul className="rows">
           {bankers.map((b) => (
             <li key={b.user_id} className="flex items-center gap-3 py-3">
+              <Avatar id={b.user_id} name={b.display_name} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-ink-900">
                   {b.display_name}
@@ -148,7 +150,7 @@ export function AccountModal({ open, onClose, name }: { open: boolean; onClose: 
         </Button>
       </form>
 
-      <button type="button" onClick={askSignOut} className="tap mt-8 flex w-full items-center gap-3 border-y border-line-soft py-4 text-left font-medium text-ink-900">
+      <button type="button" onClick={askSignOut} className="panel tap mt-8 flex w-full items-center gap-3 px-4 py-4 text-left font-medium text-ink-900">
         <Icon name="logout" size={19} className="text-ink-500" /> Sign out
       </button>
     </Modal>

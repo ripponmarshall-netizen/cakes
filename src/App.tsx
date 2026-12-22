@@ -50,9 +50,9 @@ export default function App() {
     <div className="min-h-[100dvh] pb-20">
       <Header onHome={isPartner ? () => navigate({ name: 'home' }) : undefined} />
       <main className="px-safe">
-        <div className="mx-auto max-w-3xl px-5 pb-8 pt-2 sm:px-8 sm:pt-6 lg:max-w-6xl">
+        <div className="mx-auto max-w-3xl px-5 pb-8 pt-3 sm:px-8 sm:pt-6 lg:max-w-6xl">
           {/* Keyed so each page starts fresh when you move between them. */}
-          <div key={isPartner ? route.id : 'home'} className="animate-fade">
+          <div key={isPartner ? route.id : 'home'} className="animate-rise">
             {isPartner ? (
               <PartnerView partnerId={route.id} onGone={() => navigate({ name: 'home' })} onOpen={(id) => navigate({ name: 'partner', id })} />
             ) : (

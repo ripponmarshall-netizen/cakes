@@ -688,6 +688,21 @@ export function arrearsByPeriod(
   return out
 }
 
+/**
+ * The arrears payments that were taken out of a draw. They only happened
+ * because the draw did, so voiding it has to void them too. record_payout
+ * saves them all in one transaction, which gives them the same created_at; the
+ * note is the fallback for rows still being swapped for the server's copy.
+ */
+export function deductionsOf(payout: Payout, contributions: Contribution[]): Contribution[] {
+  const taken = contributions.filter((c) => isLive(c) && c.method === 'deduction' && c.member_id === payout.member_id)
+  const together = taken.filter((c) => c.created_at === payout.created_at)
+  if (together.length) return together
+  return taken.filter((c) => c.paid_on === payout.paid_on && c.note === deductionNote(payout.period))
+}
+
+export const deductionNote = (period: number): string => `Taken from month ${period} draw`
+
 // ─── Reordering ─────────────────────────────────────────────────────────────
 
 /** Moves entry `from` to `to` and returns the new draw order. */

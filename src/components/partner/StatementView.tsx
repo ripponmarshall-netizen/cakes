@@ -61,7 +61,7 @@ export function StatementView({
       {partner.pay_details?.trim() && (
         <section>
           <SectionHead title="How to pay" />
-          <p className="whitespace-pre-line border-t border-line-soft pt-3 font-medium text-ink-900">{partner.pay_details.trim()}</p>
+          <p className="whitespace-pre-line font-medium text-ink-900">{partner.pay_details.trim()}</p>
         </section>
       )}
 

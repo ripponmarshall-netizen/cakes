@@ -12,19 +12,19 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 // One primary per view. Gold is kept for the moment money leaves the pot.
 const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-primary-ink hover:bg-primary-hover',
-  secondary: 'border border-line text-ink-900 hover:bg-ink-50',
+  primary: 'btn-primary shadow-tile bg-primary text-primary-ink hover:bg-primary-hover',
+  secondary: 'btn-secondary shadow-tile bg-raised text-ink-900 hover:bg-raised/80',
   ghost: 'text-ink-600 hover:bg-ink-50 hover:text-ink-900',
-  destructive: 'bg-rose-600 text-canvas hover:bg-rose-700',
-  accent: 'bg-accent-500 text-accent-ink hover:bg-accent-600',
+  destructive: 'shadow-tile bg-rose-600 text-canvas hover:bg-rose-700',
+  accent: 'shadow-tile bg-accent-500 text-accent-ink hover:bg-accent-600',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3.5 text-[14px] rounded-lg',
-  md: 'h-12 px-5 text-[15px] rounded-xl',
+  sm: 'h-10 px-4 text-[14px] rounded-xl',
+  md: 'h-[3.25rem] px-5 text-[15px] rounded-[18px]',
 }
 
-const base = 'tap inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold disabled:pointer-events-none disabled:opacity-40'
+const base = 'btn tap inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold disabled:pointer-events-none disabled:opacity-40'
 
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', className = '') {
   return `${base} ${variants[variant]} ${sizes[size]} ${className}`
@@ -61,7 +61,7 @@ export function IconButton({ label, className = '', children, ...props }: Button
       type="button"
       aria-label={label}
       title={label}
-      className={`tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-500 hover:bg-ink-50 hover:text-ink-900 disabled:pointer-events-none disabled:opacity-30 ${className}`}
+      className={`tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-ink-500 hover:bg-ink-50 hover:text-ink-900 disabled:pointer-events-none disabled:opacity-30 ${className}`}
       {...props}
     >
       {children}

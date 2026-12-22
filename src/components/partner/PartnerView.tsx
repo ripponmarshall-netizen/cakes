@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useToday } from '../../hooks/useToday'
 import { usePartnerData } from '../../hooks/usePartnerData'
-import { summarizePartner, type DrawShare } from '../../lib/calc'
+import { summarizePartner, type DrawShare, type MemberSummary } from '../../lib/calc'
+import { firstName } from '../../lib/whatsapp'
 import { formatDate, formatHands, formatMoney, periodLabel, plural, timeAgo } from '../../lib/format'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon, type IconName } from '../ui/Icon'
 import { Segmented } from '../ui/Input'
-import { AnimatedMoney } from '../ui/AnimatedMoney'
+import { CardMoney } from '../ui/AnimatedMoney'
+import { Avatar } from '../ui/Avatar'
 import { CycleRing } from '../ui/CycleRing'
 import { LoadError } from '../ui/LoadError'
 import { Note } from '../ui/Note'
@@ -22,7 +25,7 @@ import { HistoryModal } from './HistoryModal'
 import { ExportModal } from './ExportModal'
 import { CashCountModal } from './CashCountModal'
 import { NextRoundModal } from './NextRoundModal'
-import { CoverStats, SectionHead, type PartnerCtx } from './shared'
+import { SectionHead, Stats, type PartnerCtx } from './shared'
 
 type Tab = 'payments' | 'draws' | 'members'
 
@@ -33,12 +36,22 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
   const [editing, setEditing] = useState(false)
   const [paying, setPaying] = useState<DrawShare | null>(null)
   const [panel, setPanel] = useState<'remind' | 'export' | 'history' | 'count' | 'next' | null>(null)
+  const today = useToday()
   const tabBar = useRef<HTMLDivElement>(null)
 
   const summary = useMemo(
     () => (partner ? summarizePartner(partner, members, contributions, payouts) : null),
-    [partner, members, contributions, payouts],
+    // Also when the date changes: what's due depends on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [partner, members, contributions, payouts, today],
   )
+
+  // Settle on the opening tab once. Working it out on every render threw you out
+  // of Members the moment the first one was added, with the rest still to go.
+  const opening: Tab | null = ready && summary ? (summary.members.length ? 'payments' : 'members') : null
+  useEffect(() => {
+    if (opening) setTab((t) => t ?? opening)
+  }, [opening])
 
   // The partner's name in the browser tab and the app switcher.
   const name = partner?.name
@@ -75,6 +88,22 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
   // Offer the next round in the last month, and once the cycle is over.
   const nearEnd = status === 'complete' || (status === 'active' && period >= partner.term_months)
 
+  const dueShare = next && next.period <= summary.rawPeriod ? nextShares[0] : undefined
+  // Paying is only the thing to do if the pot can cover it (arrears can come out of the draw itself).
+  const dueOwes = summary.members.find((m) => m.member.id === dueShare?.memberId)?.behind ?? 0
+  const covered = !!dueShare && summary.pot + dueOwes >= dueShare.gross
+  const dueName = dueShare && (covered || behindCount === 0) && members.find((m) => m.id === dueShare.memberId)?.name
+  const cta: { label: string; run: () => void } =
+    summary.members.length === 0
+      ? { label: 'Add members', run: () => openTab('members') }
+      : dueShare && dueName
+        ? { label: `Pay ${firstName(dueName).slice(0, 14)}`, run: () => setPaying(dueShare) }
+        : behindCount > 0
+          ? { label: `Remind ${behindCount}`, run: () => setPanel('remind') }
+          : status === 'complete'
+            ? { label: 'Next round', run: () => setPanel('next') }
+            : { label: 'Count cash', run: () => setPanel('count') }
+
   function openTab(t: Tab) {
     setTab(t)
     // If the tab bar is pinned under the header, bring the new tab's top into
@@ -95,31 +124,28 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
             Showing the copy saved on this phone. {error}
           </Note>
         )}
-        <section className="cover p-5 sm:p-7">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 pt-0.5">
-              <h1 className="title break-words text-[23px] !text-white">{partner.name}</h1>
-              <p className="num mt-2 text-[14px] leading-[1.45] text-white/75">
-                {status === 'active' && periodLabel(partner.start_date, period)}
-                {status === 'upcoming' && <>Starts {formatDate(partner.start_date)}</>}
-                {status === 'complete' && 'Cycle finished'}
-                <br />
-                {formatHands(summary.totalHands)} at {formatMoney(terms.hand)}
-              </p>
-            </div>
-            <CycleRing cover segments={cycleSegments(partner, summary)} size={104} stroke={12}>
-              <span className="sr-only">
-                Month {period} of {partner.term_months}
-              </span>
-              <span className="fig text-[25px] text-white">{status === 'upcoming' ? partner.term_months : period}</span>
-              <span className="num mt-1 text-[12px] text-white/70">{status === 'upcoming' ? 'months' : `of ${partner.term_months}`}</span>
-            </CycleRing>
+        <div className="flex items-center justify-between gap-5 pb-5">
+          <div className="min-w-0 text-blush">
+            <p className="num text-[19px] font-light">
+              {status === 'active' && periodLabel(partner.start_date, period)}
+              {status === 'upcoming' && <>Starts {formatDate(partner.start_date)}</>}
+              {status === 'complete' && 'Cycle finished'}
+            </p>
+            <h1 className="title break-words text-[26px] !text-blush">{partner.name}</h1>
+            <p className="num mt-1 text-[14px] text-ink-500">
+              {formatHands(summary.totalHands)} at {formatMoney(terms.hand)}
+            </p>
           </div>
+          <CycleRing segments={cycleSegments(partner, summary)} size={82} stroke={10}>
+            <span className="fig text-[22px] text-ink-900">{status === 'upcoming' ? partner.term_months : period}</span>
+            <span className="num mt-0.5 text-[11.5px] text-ink-500">{status === 'upcoming' ? 'months' : `of ${partner.term_months}`}</span>
+          </CycleRing>
+        </div>
 
-          <p className="mt-6 text-[15px] text-white/75">In the pot</p>
-          {/* Scales down on narrow phones, so a seven-figure pot stays inside the cover. */}
-          <AnimatedMoney value={summary.pot} className="mt-1.5 block text-[clamp(32px,11.2vw,48px)] leading-none text-white" />
-          <p className="num mt-3 text-[14px] text-white/75">
+        <section className="card flex min-h-[13.25rem] flex-col items-start p-6 pr-[112px]">
+          <p className="text-[15px] font-medium text-card-ink/85">In the pot</p>
+          <CardMoney value={summary.pot} taken={180} className="mt-2" />
+          <p className="num mb-5 mt-3 text-[14px] leading-[1.4] text-card-ink/85">
             {summary.pot < 0
               ? 'More has gone out than came in. Check for a missing payment or a draw paid early.'
               : summary.behind > 0
@@ -128,19 +154,24 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
                   ? 'Nothing due yet'
                   : 'Everyone is paid up'}
           </p>
-
-          <div className="mt-6 border-t border-white/20 pt-4">
-            <CoverStats
-              stats={[
-                { label: 'Collected', value: summary.collected },
-                { label: 'Paid out', value: summary.paidOutNet, sub: () => plural(drawsDone, 'draw') },
-                { label: 'Your fees', value: summary.feesEarned, sub: summary.feesProjected > summary.feesEarned ? (money) => `of ${money(summary.feesProjected)}` : undefined },
-              ]}
-            />
-          </div>
+          {/* The one thing most worth doing now. */}
+          <button type="button" onClick={cta.run} className="tap mt-auto h-12 rounded-[18px] bg-card-well px-5 text-[15px] font-semibold text-white shadow-tile">
+            {cta.label}
+          </button>
+          <SeatPill members={summary.members} onClick={() => openTab('members')} />
         </section>
 
-        <div className="mt-3 grid grid-cols-5">
+        <div className="mt-10">
+          <Stats
+            stats={[
+              { label: 'Collected', value: summary.collected },
+              { label: 'Paid out', value: summary.paidOutNet, sub: () => plural(drawsDone, 'draw') },
+              { label: 'Your fees', value: summary.feesEarned, sub: summary.feesProjected > summary.feesEarned ? (money) => `of ${money(summary.feesProjected)}` : undefined },
+            ]}
+          />
+        </div>
+
+        <div className="stagger mt-3 grid grid-cols-5 gap-2 max-[359px]:gap-1.5">
           <Tool icon="message" label="Remind" count={behindCount} onClick={() => setPanel('remind')} />
           <Tool icon="coins" label="Count" onClick={() => setPanel('count')} />
           <Tool icon="clock" label="History" onClick={() => setPanel('history')} />
@@ -149,7 +180,7 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
         </div>
 
         {(nearEnd || summary.exposure > 0 || lastCount) && (
-          <ul className="rows mt-4">
+          <ul className="rows stagger mt-3">
             {nearEnd && (
               <Notice
                 title={status === 'complete' ? 'This round is finished' : 'Last month of this round'}
@@ -182,47 +213,48 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
         )}
 
         {next && nextShares.length > 0 && (
-          <section className="mt-8">
-            <SectionHead
-              title="Next draw"
-              right={
-                next.period < summary.rawPeriod ? (
-                  <span className="text-rose-600">Overdue since {periodLabel(partner.start_date, next.period)}</span>
-                ) : (
-                  periodLabel(partner.start_date, next.period)
-                )
-              }
-            />
-            <ul className="rows">
-              {nextShares.map((share) => {
-                const m = summary.members.find((x) => x.member.id === share.memberId)
-                if (!m) return null
-                return (
-                  <li key={`${share.memberId}-${share.handNo}`} className="flex items-center gap-4 py-3.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-ink-900">
-                        {m.member.name}
-                        {share.half ? <span className="font-normal text-ink-500">, ½ hand</span> : m.hands > 1 && <span className="font-normal text-ink-500">, hand {share.handNo}</span>}
-                      </p>
-                      <p className="num mt-0.5 text-[14px] text-ink-500">
-                        <span className="font-semibold text-ink-900">{formatMoney(share.net)}</span>
-                        {share.fee > 0 && <> after {formatMoney(share.fee)} fee</>}
-                      </p>
-                      {m.behind > 0 && <p className="num text-[14px] text-rose-600">Owes {formatMoney(m.behind)}</p>}
-                    </div>
-                    <Button variant="accent" size="sm" onClick={() => setPaying(share)} aria-label={`Pay out ${m.member.name}`}>
-                      Pay out
-                    </Button>
-                  </li>
-                )
-              })}
-            </ul>
+          // Keyed by draw: once one is paid, the next ticket feeds in.
+          <section key={`${next.index}-${nextShares.length}`} className="mt-4 animate-ticket drop-shadow-lg">
+            <div className="ticket bg-raised pb-2">
+              <div className="ticket-stub">
+                <h2 className="rounded-lg bg-well px-3.5 py-1.5 text-[14px] font-semibold text-ink-900">Next draw</h2>
+                <span className={`num text-[14px] ${next.period < summary.rawPeriod ? 'font-medium text-rose-700' : 'text-ink-600'}`}>
+                  {next.period < summary.rawPeriod && 'Overdue since '}
+                  {periodLabel(partner.start_date, next.period)}
+                </span>
+              </div>
+              <ul className="px-5">
+                {nextShares.map((share) => {
+                  const m = summary.members.find((x) => x.member.id === share.memberId)
+                  if (!m) return null
+                  return (
+                    <li key={`${share.memberId}-${share.handNo}`} className="flex items-center gap-3 py-3.5">
+                      <Avatar id={m.member.id} name={m.member.name} size={46} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-ink-900">
+                          {m.member.name}
+                          {share.half ? <span className="font-normal text-ink-600">, ½ hand</span> : m.hands > 1 && <span className="font-normal text-ink-600">, hand {share.handNo}</span>}
+                        </p>
+                        <p className="num text-[14px] text-ink-600">
+                          <span className="fig text-[16px] text-ink-900">{formatMoney(share.net)}</span>
+                          {share.fee > 0 && <span className="block">after {formatMoney(share.fee)} fee</span>}
+                        </p>
+                        {m.behind > 0 && <p className="num text-[14px] font-medium text-rose-700">Owes {formatMoney(m.behind)}</p>}
+                      </div>
+                      <Button variant="accent" size="sm" onClick={() => setPaying(share)} aria-label={`Pay out ${m.member.name}`}>
+                        Pay out
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           </section>
         )}
       </div>
 
       <div className="mt-9 lg:mt-0">
-        <div ref={tabBar} className="sticky top-[var(--header-h,3.5rem)] z-20 -mx-5 border-b border-line-soft bg-canvas px-5 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+        <div ref={tabBar} className="sticky top-[var(--header-h,3.5rem)] z-20 -mx-5 bg-canvas px-5 py-2 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
           <Segmented
             size="lg"
             label="Partner sections"
@@ -236,7 +268,7 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
           />
         </div>
 
-        <div key={activeTab} className="animate-fade pt-5">
+        <div key={activeTab} className="pt-4">
           {activeTab === 'payments' && <PaymentsTab ctx={ctx} onAddMembers={() => openTab('members')} />}
           {activeTab === 'members' && <MembersTab ctx={ctx} />}
           {activeTab === 'draws' && <DrawsTab ctx={ctx} onPay={setPaying} />}
@@ -245,7 +277,7 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
         {partner.notes && (
           <section className="mt-9">
             <SectionHead title="Notes" />
-            <p className="whitespace-pre-line text-ink-600">{partner.notes}</p>
+            <p className="panel whitespace-pre-line px-4 py-3.5 text-ink-700">{partner.notes}</p>
           </section>
         )}
       </div>
@@ -275,13 +307,34 @@ export function PartnerView({ partnerId, onGone, onOpen }: { partnerId: string; 
   )
 }
 
+/** Who's in the circle: a white pill of faces hanging off the card. */
+function SeatPill({ members, onClick }: { members: MemberSummary[]; onClick: () => void }) {
+  const shown = members.slice(0, 4)
+  const more = members.length - shown.length
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${plural(members.length, 'member')}: see them`}
+      className="tap stagger absolute -bottom-6 right-6 flex w-[66px] flex-col items-center rounded-[26px] bg-white py-3 shadow-pop"
+    >
+      {shown.map((m, i) => (
+        <Avatar key={m.member.id} id={m.member.id} name={m.member.name} size={42} className={i ? '-mt-2.5' : ''} />
+      ))}
+      <span className={`num relative flex h-[42px] w-[42px] items-center justify-center rounded-full border-2 border-white bg-accent-500 text-[14px] font-bold text-accent-ink ${shown.length ? '-mt-2.5' : ''}`}>
+        {more > 0 ? `+${more}` : <Icon name="plus" size={17} strokeWidth={2.5} />}
+      </span>
+    </button>
+  )
+}
+
 function Tool({ icon, label, count = 0, onClick }: { icon: IconName; label: string; count?: number; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={count ? `${label}: ${count} behind` : undefined}
-      className="tap flex h-16 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium text-ink-700 hover:bg-ink-50 hover:text-ink-900"
+      className="tap flex h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[20px] bg-well text-[12px] font-medium text-ink-700 hover:text-ink-900 max-[359px]:text-[11px]"
     >
       <span className="relative">
         <Icon name={icon} size={21} />
@@ -297,12 +350,12 @@ function Tool({ icon, label, count = 0, onClick }: { icon: IconName; label: stri
 function Notice({ title, body, bad, onClick }: { title: string; body: string; bad?: boolean; onClick: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onClick} className="tap flex w-full items-center gap-4 py-3.5 text-left hover:bg-ink-50">
+      <button type="button" onClick={onClick} className="tap flex w-full items-center gap-4 py-3.5 text-left">
         <span className="num min-w-0 flex-1">
           <span className={`block font-semibold ${bad ? 'text-rose-600' : 'text-ink-900'}`}>{title}</span>
           <span className="mt-0.5 block text-[14px] text-ink-500">{body}</span>
         </span>
-        <Icon name="chevron-right" size={18} className="shrink-0 text-ink-300" />
+        <Icon name="chevron-right" size={18} className="shrink-0 text-ink-400" />
       </button>
     </li>
   )

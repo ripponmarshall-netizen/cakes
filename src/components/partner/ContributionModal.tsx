@@ -11,6 +11,9 @@ import { Modal } from '../ui/Modal'
 import { Button, IconButton } from '../ui/Button'
 import { Field, Input, MoneyInput } from '../ui/Input'
 import { Icon } from '../ui/Icon'
+import { MoneySlider } from '../ui/MoneySlider'
+import { Note } from '../ui/Note'
+import { tintFor } from '../ui/Avatar'
 import { MethodPicker } from './MethodPicker'
 import { VoidDialog } from './VoidDialog'
 import { Line, SectionHead, type PartnerCtx } from './shared'
@@ -177,6 +180,15 @@ export function ContributionModal({
 
       <form id={formId} onSubmit={add} className="space-y-4">
         <h3 className="title text-[19px]">{fullyPaid ? 'Add a payment' : 'Record a payment'}</h3>
+        {!fullyPaid && (
+          <div>
+            <MoneySlider label={`Amount, up to ${formatMoney(row.remaining)}`} value={Number(amount) || 0} max={row.remaining} tint={tintFor(row.member.id)} onChange={(v) => setAmount(v > 0 ? String(v) : '')} />
+            <p className="num mt-1 flex justify-between text-[13px] text-ink-500">
+              <span>Drag for a part payment</span>
+              <span>{formatMoney(row.remaining)}</span>
+            </p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount">
             <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" required />
@@ -185,6 +197,9 @@ export function ContributionModal({
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
+        {!fullyPaid && Number(amount) > row.remaining && (
+          <Note>{formatMoney(Number(amount) - row.remaining)} more than is left for this month. The extra counts as paid ahead.</Note>
+        )}
         <MethodPicker method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
         <Field label="Note (optional)">
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Paid at the station…" maxLength={200} />

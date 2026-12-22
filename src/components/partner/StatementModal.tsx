@@ -81,9 +81,9 @@ export function StatementModal({ ctx, m: liveM, onClose }: { ctx: PartnerCtx; m:
 
       <section className="mt-9">
         <SectionHead title="Their read-only link" />
-        <div className="flex items-center gap-1 border-y border-line-soft">
+        <div className="flex items-center panel gap-1 pl-4">
           <p className="min-w-0 flex-1 truncate py-3 text-[14px] text-ink-600">{link.replace(/^https?:\/\//, '')}</p>
-          <IconButton label="Copy link" onClick={copy} className="-mr-2.5">
+          <IconButton label="Copy link" onClick={copy} className="">
             <Icon name="copy" size={19} />
           </IconButton>
         </div>

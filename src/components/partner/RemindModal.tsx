@@ -7,6 +7,7 @@ import { normalizePhone, reminderMessage, waLink } from '../../lib/whatsapp'
 import { useAuth } from '../../context/AuthContext'
 import { Modal } from '../ui/Modal'
 import { LinkButton } from '../ui/Button'
+import { Avatar } from '../ui/Avatar'
 import { Icon } from '../ui/Icon'
 import { lastReminded, type PartnerCtx } from './shared'
 
@@ -48,6 +49,7 @@ export function RemindModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: boo
               const done = !!last && timeAgo(last) === 'today'
               return (
                 <li key={m.member.id} className="flex items-center gap-3 py-3">
+                  <Avatar id={m.member.id} name={m.member.name} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-ink-900">{m.member.name}</p>
                     <p className="num text-[14px] text-ink-500">

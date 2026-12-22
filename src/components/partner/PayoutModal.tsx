@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { logMessage, outcomeMessage, recordPayout } from '../../lib/ledgerWrites'
 import { normalizePhone, payoutReceiptMessage, waLink } from '../../lib/whatsapp'
 import { useAuth } from '../../context/AuthContext'
-import { arrearsByPeriod, toCents, type DrawShare } from '../../lib/calc'
+import { arrearsByPeriod, deductionNote, toCents, type DrawShare } from '../../lib/calc'
 import { formatMoney, monthsLabel, periodLabel, todayIso } from '../../lib/format'
 import type { PayoutMethod } from '../../lib/types'
 import { useToast } from '../ui/Toast'
@@ -10,10 +10,11 @@ import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input, MoneyInput } from '../ui/Input'
 import { Note } from '../ui/Note'
-import { AnimatedMoney } from '../ui/AnimatedMoney'
+import { CardMoney } from '../ui/AnimatedMoney'
+import { Avatar } from '../ui/Avatar'
 import { MethodPicker } from './MethodPicker'
 import { lastMethod, rememberMethod } from './ContributionModal'
-import { Line, type PartnerCtx } from './shared'
+import type { PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 /**
@@ -98,7 +99,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
         ref: reference.trim() || null,
         note: note.trim() || null,
       },
-      deductions.map((d) => ({ period: d.period, amount: d.cents / 100, note: `Taken from month ${share.period} draw` })),
+      deductions.map((d) => ({ period: d.period, amount: d.cents / 100, note: deductionNote(share.period) })),
       `Draw for ${member.name}`,
     )
     rememberMethod(method, 'payout')
@@ -149,17 +150,26 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
       <form id="payout-form" onSubmit={submit} className="space-y-4">
         {alreadyPaid && <Note tone="gold" role="alert">This draw has just been paid by another banker. Nothing more to do here.</Note>}
 
-        {/* What they walk away with */}
-        <div>
-          <p className="text-[14px] text-ink-500">{member.name} receives</p>
-          <AnimatedMoney value={handOverC / 100} className="mt-1 block text-[clamp(30px,10vw,38px)] leading-none text-ink-900" />
-          {(feeN > 0 || deductC > 0) && (
-            <dl className="rows mt-4">
-              <Line label="Draw" value={formatMoney(grossN)} />
-              {feeN > 0 && <Line label="Banker fee" value={`−${formatMoney(feeN)}`} />}
-              {deductC > 0 && <Line label="Owed, taken out" value={`−${formatMoney(deductC / 100)}`} />}
-            </dl>
-          )}
+        {/* What they walk away with, as the ticket they'd be handed. */}
+        <div className="drop-shadow-lg">
+          <div className="ticket bg-card pb-5 text-card-ink">
+            <div className="ticket-stub">
+              <span className="flex min-w-0 items-center gap-2.5 font-semibold">
+                <Avatar id={member.id} name={member.name} size={34} />
+                <span className="truncate">{member.name} receives</span>
+              </span>
+            </div>
+            <div className="px-5 pt-4">
+              <CardMoney value={handOverC / 100} taken={84} />
+              {(feeN > 0 || deductC > 0) && (
+                <dl className="num mt-4 space-y-1.5 text-[15px]">
+                  <Sum label="Draw" value={formatMoney(grossN)} />
+                  {feeN > 0 && <Sum label="Banker fee" value={`−${formatMoney(feeN)}`} />}
+                  {deductC > 0 && <Sum label="Owed, taken out" value={`−${formatMoney(deductC / 100)}`} />}
+                </dl>
+              )}
+            </div>
+          </div>
         </div>
 
         {owedC > 0 && (
@@ -201,5 +211,14 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
         </div>
       </form>
     </Modal>
+  )
+}
+
+function Sum({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-card-ink/85">{label}</dt>
+      <dd className="font-semibold">{value}</dd>
+    </div>
   )
 }

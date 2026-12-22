@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../../lib/supabase'
-import { friendlyError } from '../../lib/errors'
+import { canReachAsBanker, supabase } from '../../lib/supabase'
+import { friendlyError, NO_SIGNAL } from '../../lib/errors'
 import { formatHands, formatMoney, methodLabels } from '../../lib/format'
 import type { AuditEntry, PaymentMethod, Profile } from '../../lib/types'
 import { Modal } from '../ui/Modal'
@@ -28,16 +28,22 @@ export function HistoryModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: bo
     let active = true
     setEntries(null)
     setError(null)
-    Promise.all([
+    void (async () => {
+      // A signed-out request gets an empty log back: that's no signal, not "nothing recorded".
+      if (!(await canReachAsBanker())) {
+        if (active) setError(friendlyError(NO_SIGNAL))
+        return
+      }
+      const [log, profiles] = await Promise.all([
       supabase.from('audit_log').select('*').eq('partner_id', partner.id).order('at', { ascending: false }).limit(LIMIT),
       supabase.from('profiles').select('id, display_name'),
-    ]).then(([log, profiles]) => {
+      ])
       if (!active) return
       if (log.error) return setError(friendlyError(log.error.message))
       setError(null)
       setEntries((log.data ?? []) as AuditEntry[])
       setPeople(new Map(((profiles.data ?? []) as Pick<Profile, 'id' | 'display_name'>[]).map((p) => [p.id, p.display_name])))
-    })
+    })()
     return () => {
       active = false
     }
