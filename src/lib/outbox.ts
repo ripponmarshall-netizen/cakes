@@ -35,14 +35,24 @@ export interface Entry {
   doneAt?: number
 }
 
+/** A draw the server refused. The cash may already be out, so it's kept until a banker dismisses it. */
+export interface RefusedDraw {
+  key: string
+  /** "Draw for Andre" */
+  label: string
+  message: string
+}
+
 export type SendResult = { ok: true } | { ok: false; retry: boolean; message: string }
 export type Outcome = 'saved' | 'queued' | { failed: string }
 
 const KEY = 'outbox'
+const REFUSED_KEY = 'refused-draws'
 /** Saved entries keep showing until the reload that includes them has had time to land. */
 const KEEP_DONE_MS = 90_000
 
 let entries: Entry[] = (readCache<Entry[]>(KEY) ?? []).filter((e) => e.state === 'pending')
+let refused: RefusedDraw[] = readCache<RefusedDraw[]>(REFUSED_KEY) ?? []
 let enabled = false
 let flushing = false
 let inFlight: string | null = null
@@ -58,6 +68,13 @@ function emit() {
   )
   for (const l of listeners) l()
 }
+
+function setRefused(next: RefusedDraw[]) {
+  refused = next
+  writeCache(REFUSED_KEY, refused)
+}
+
+const isDrawOp = (op: Op) => op.kind === 'rpc' && op.fn === 'record_payout'
 
 export const outbox = {
   subscribe(l: () => void) {
@@ -81,6 +98,12 @@ export const outbox = {
     return () => {
       failListeners.delete(l)
     }
+  },
+  /** Refused draws nobody has dismissed yet, oldest first. They outlive a reload. */
+  refusedDraws: () => refused,
+  dismissRefused(key: string) {
+    setRefused(refused.filter((r) => r.key !== key))
+    emit()
   },
   /** Only sends while someone is signed in, so a queued write never goes out without a session. */
   setEnabled(on: boolean) {
@@ -116,6 +139,7 @@ export const outbox = {
   /** Forget everything queued (signing out). */
   clear() {
     entries = []
+    setRefused([])
     emit()
   },
 }
@@ -192,13 +216,17 @@ async function flush() {
         retryTimer = setTimeout(() => void flush(), 20_000)
         break
       } else {
+        const draw = isDrawOp(next.op)
+        // Noted before the entry goes, so closing the app here can't lose it.
+        if (draw) setRefused([...refused, { key: next.key, label: next.label, message: result.message }])
         entries = entries.filter((e) => e.key !== next.key)
         emit()
         const waiter = waiters.get(next.key)
         waiters.delete(next.key)
         // Whoever is still waiting reports it; otherwise (e.g. queued before a reload) tell the app.
+        // A refused draw has its own notice (RefusedDraws).
         if (waiter) waiter({ failed: result.message })
-        else if (!next.quiet) for (const l of failListeners) l(next, result.message)
+        else if (!next.quiet && !draw) for (const l of failListeners) l(next, result.message)
       }
     }
   } finally {

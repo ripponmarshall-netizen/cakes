@@ -125,7 +125,8 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
     })
     onClose()
     const msg = outcomeMessage(await written.done)
-    if (msg) toast(msg.text, msg.tone)
+    // A refused draw stays on screen until it's dismissed (RefusedDraws), so no toast for it.
+    if (msg && msg.tone !== 'error') toast(msg.text, msg.tone)
   }
 
   const handLabel = share.half ? ', ½ hand' : Number(member.hands) > 1 ? `, hand ${share.handNo}` : ''
