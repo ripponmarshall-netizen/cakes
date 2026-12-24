@@ -4,6 +4,7 @@ import { firstName } from '../lib/whatsapp'
 import { Avatar } from './ui/Avatar'
 import { Icon } from './ui/Icon'
 import { OfflineBanner } from './OfflineBanner'
+import { RefusedDraws } from './RefusedDraws'
 import { AccountModal } from './AccountModal'
 
 export function Header({ onHome }: { onHome?: () => void }) {
@@ -57,6 +58,7 @@ export function Header({ onHome }: { onHome?: () => void }) {
           </div>
         )}
         <OfflineBanner />
+        <RefusedDraws />
       </header>
       {!onHome && (
         // Home opens with a greeting that scrolls away with the page.

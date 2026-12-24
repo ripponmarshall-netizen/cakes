@@ -318,6 +318,11 @@ export function drawMonths(p: Pick<Partner, 'term_months'> & { no_draw_months?: 
   return Array.from({ length: p.term_months }, (_, i) => i + 1).filter((m) => !skip.has(m))
 }
 
+/**
+ * Every draw, in order, with the payout that settled it. The database works out
+ * a member's draws in a month the same way (member_draws_in_month, ledger_v5.sql)
+ * to refuse a draw recorded twice: change them together.
+ */
 export function buildSchedule(partner: Partner, members: Member[], payouts: Payout[]): DrawSlot[] {
   const specs = effectiveDrawOrder(members, partner.draw_order ?? [])
   const t = termsCents(partner)

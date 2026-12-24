@@ -111,6 +111,10 @@ Run the migrations in order in the Supabase SQL editor (or `supabase db push`):
    Safe to re-run.
 4. [`20261022000000_ledger_v4.sql`](supabase/migrations/20261022000000_ledger_v4.sql) — months with
    no draw (also on statement links and copied to the next round). Safe to re-run.
+5. [`20261224000000_ledger_v5.sql`](supabase/migrations/20261224000000_ledger_v5.sql) — refuses a
+   draw that is already recorded, so two bankers who were both offline can't pay
+   the same one twice. The first to sync is kept. Needs no app update. Finishes by
+   listing any draws already recorded twice (no rows = none). Safe to re-run.
 
 > **Run each migration before deploying the app version that needs it.**
 > The app from v3 on records draws through `record_payout`; on a database
