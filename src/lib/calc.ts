@@ -519,8 +519,12 @@ export function summarizePartner(
     const receivedGross = sumCents(mine, (p) => p.gross)
     const received = sumCents(mine, (p) => p.net)
     const shares = sharesOf.get(member.id) ?? []
-    const entGross = sumCents(shares, (s) => s.gross)
-    const entFee = sumCents(shares, (s) => s.fee)
+    // What they've had, plus what their open draws will bring: a fee waived or
+    // changed on one draw must not alter what the next one is said to pay.
+    const open = shares.filter((s) => !s.payout)
+    const toCome = sumCents(open, (s) => s.net)
+    const entGross = receivedGross + sumCents(open, (s) => s.gross)
+    const entFee = entGross - received - toCome
     const behind = Math.max(0, due - paid)
     const exposure = Math.max(0, receivedGross - paid)
     return {
@@ -538,7 +542,7 @@ export function summarizePartner(
       entitlementNet: dollars(entGross - entFee),
       receivedGross: dollars(receivedGross),
       received: dollars(received),
-      toReceive: dollars(Math.max(0, entGross - entFee - received)),
+      toReceive: dollars(toCome),
       exposure: dollars(exposure),
       risk: exposure > 0 ? (behind > 0 ? 'high' : 'watch') : null,
       shares,
@@ -610,11 +614,32 @@ export type PeriodStatus = 'paid' | 'partial' | 'unpaid'
 export interface PeriodRow {
   member: Member
   due: number
+  /** What was recorded for this month, even if it's more than was due. */
   paid: number
+  /** What this month gets from money paid over the top of other months (see spreadExtra). */
+  carried: number
   remaining: number
   status: PeriodStatus
   entries: Contribution[] // live payments, including any made before a buy-out
   voided: Contribution[]
+}
+
+/**
+ * Someone who hands over two months at once is often recorded under one of
+ * them. What's over the top of a month fills their other months, oldest gap
+ * first, so nobody is asked for (or ticked off for) the same money twice.
+ * Takes cents recorded per month; returns the cents each month gets this way.
+ */
+function spreadExtra(recorded: Map<number, number>, due: number, termMonths: number): Map<number, number> {
+  let extra = 0
+  for (const [p, cents] of recorded) extra += p > termMonths ? cents : Math.max(0, cents - due)
+  const out = new Map<number, number>()
+  for (let p = 1; p <= termMonths && extra > 0; p++) {
+    const take = Math.min(extra, Math.max(0, due - (recorded.get(p) ?? 0)))
+    if (take > 0) out.set(p, take)
+    extra -= take
+  }
+  return out
 }
 
 export function periodRows(
@@ -625,22 +650,26 @@ export function periodRows(
 ): PeriodRow[] {
   const hand = toCents(partner.hand_amount)
   const owner = ownerResolver(members)
+  const byOwner = groupBy(contributions, (c) => owner(c.member_id))
   return members
     .filter(isActive)
     .sort(byCreated)
     .map((member) => {
-      const all = contributions
-        .filter((c) => c.period === period && owner(c.member_id) === member.id)
-        .sort(byCreated)
+      const theirs = byOwner.get(member.id) ?? []
+      const all = theirs.filter((c) => c.period === period).sort(byCreated)
       const entries = all.filter(isLive)
       const due = Math.round((hand * halvesOf(member)) / 2)
       const paid = sumCents(entries, (c) => c.amount)
+      const recorded = new Map<number, number>()
+      for (const c of theirs) if (isLive(c)) recorded.set(c.period, (recorded.get(c.period) ?? 0) + toCents(c.amount))
+      const carried = spreadExtra(recorded, due, partner.term_months).get(period) ?? 0
       return {
         member,
         due: dollars(due),
         paid: dollars(paid),
-        remaining: dollars(Math.max(0, due - paid)),
-        status: paid >= due ? 'paid' : paid > 0 ? 'partial' : 'unpaid',
+        carried: dollars(carried),
+        remaining: dollars(Math.max(0, due - paid - carried)),
+        status: paid + carried >= due ? 'paid' : paid + carried > 0 ? 'partial' : 'unpaid',
         entries,
         voided: all.filter((c) => !isLive(c)),
       }
@@ -673,11 +702,12 @@ export function arrearsByPeriod(
     paidIn.set(c.period, (paidIn.get(c.period) ?? 0) + cents)
   }
   const due = Math.round((toCents(partner.hand_amount) * halvesOf(member)) / 2)
+  const extra = spreadExtra(paidIn, due, partner.term_months)
   const months: { period: number; cents: number }[] = []
   let dueTotal = 0
   for (let p = 1; p <= T; p++) {
     dueTotal += due
-    const gap = due - (paidIn.get(p) ?? 0)
+    const gap = due - (paidIn.get(p) ?? 0) - (extra.get(p) ?? 0)
     if (gap > 0) months.push({ period: p, cents: gap })
   }
   // Payments for any month (including ahead) count against the arrears.
@@ -765,7 +795,7 @@ export function cycleMonths(partner: Partner, members: Member[], contributions: 
     const period = i + 1
     const rows = periodRows(partner, members, contributions, period)
     const due = sumCents(rows, (r) => r.due)
-    const paid = sumCents(rows, (r) => Math.min(r.paid, r.due))
+    const paid = sumCents(rows, (r) => r.due - r.remaining)
     return {
       period,
       due: dollars(due),
@@ -813,12 +843,12 @@ export function paymentGrid(partner: Partner, members: Member[], contributions: 
         owes.set(id, new Set(arrearsByPeriod(partner, members, contributions, id, Math.max(0, rawPeriod)).map((a) => a.period)))
       }
       let state: CellState
-      if (r.status === 'paid') state = 'paid'
+      if (r.status === 'paid') state = r.paid > 0 || r.due === 0 ? 'paid' : 'covered'
       else if (period > rawPeriod) state = r.status === 'partial' ? 'part' : 'later'
       else if (!owes.get(id)!.has(period)) state = 'covered'
       else if (r.status === 'partial') state = 'part'
       else state = period === rawPeriod ? 'due' : 'missed'
-      byMember.get(id)!.push({ period, state, due: r.due, paid: r.paid })
+      byMember.get(id)!.push({ period, state, due: r.due, paid: dollars(toCents(r.paid) + toCents(r.carried)) })
     }
   }
   return order.map((member) => ({ member, cells: byMember.get(member.id)! }))
@@ -827,7 +857,7 @@ export function paymentGrid(partner: Partner, members: Member[], contributions: 
 export interface PotMonth {
   period: number
   state: 'past' | 'now' | 'ahead'
-  /** Money that actually came in and went out, by the day it moved. */
+  /** Money recorded for this month: payments made for it, and its draws. What's already in (or out) for later months counts in the current one. */
   in: number
   out: number
   /** Still expected, if everyone pays up and every draw is paid in its month. */
@@ -844,21 +874,21 @@ export interface PotTimeline {
 }
 
 /**
- * The pot month by month. Past months are what happened, by the date money
- * moved, so the running total up to today is exactly `summary.pot`. From this
+ * The pot month by month. Payments and draws count in the month they were for,
+ * as on the calendar, not the day they were typed in: a banker who starts using
+ * the app part-way through a cycle records the first months in one sitting, and
+ * going by dates would show those draws leaving an empty pot. Anything recorded
+ * for a month still to come is already in the box, so it counts in this one, and
+ * the running total up to now is exactly `summary.pot`. From this
  * month on it assumes everyone pays: arrears are expected this month, then each
  * month's dues (less anything already paid ahead), and draws go out on time.
  */
 export function potTimeline(partner: Partner, allContributions: Contribution[], allPayouts: Payout[], summary: PartnerSummary): PotTimeline {
   const T = partner.term_months
   const now = summary.status === 'upcoming' ? 0 : summary.period
-  // Money dated before the first month or after today's belongs with the nearest one.
-  const monthOf = (iso: string) => {
-    const { y, m, d } = parseIsoDate(iso)
-    return Math.min(Math.max(rawCurrentPeriod(partner.start_date, new Date(y, m, d)), 1), now)
-  }
-  const cameIn = groupBy(allContributions.filter(isLive), (c) => String(monthOf(c.paid_on)))
-  const wentOut = groupBy(allPayouts.filter(isLive), (p) => String(monthOf(p.paid_on)))
+  const monthOf = (period: number) => String(Math.min(Math.max(period, 1), now))
+  const cameIn = groupBy(allContributions.filter(isLive), (c) => monthOf(c.period))
+  const wentOut = groupBy(allPayouts.filter(isLive), (p) => monthOf(p.period))
   const open = summary.schedule.flatMap((s) => s.shares).filter((s) => !s.payout)
   // What each member must still pay to be square at the end of month m.
   const needed = (m: number) =>
@@ -937,7 +967,7 @@ export function nextPayments(partner: Partner, members: Member[], contributions:
   for (const row of paymentGrid(partner, members, contributions, summary.rawPeriod)) {
     const cell =
       row.cells.find((c) => c.period <= summary.rawPeriod && (c.state === 'part' || c.state === 'due' || c.state === 'missed')) ??
-      row.cells.find((c) => c.period > summary.rawPeriod && c.state !== 'paid')
+      row.cells.find((c) => c.period > summary.rawPeriod && c.state !== 'paid' && c.state !== 'covered')
     if (cell) out.push({ member: row.member, period: cell.period, remaining: dollars(toCents(cell.due) - toCents(cell.paid)), owed: cell.period <= summary.rawPeriod })
   }
   return out.sort((a, b) => Number(b.owed) - Number(a.owed) || a.period - b.period)

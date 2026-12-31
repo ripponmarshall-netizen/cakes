@@ -164,6 +164,7 @@ export function ContributionModal({
       <dl className="rows mb-6">
         <Line label="Due" value={formatMoney(row.due)} />
         <Line label="Paid" value={formatMoney(row.paid)} tone={row.paid > 0 ? 'good' : undefined} />
+        {row.carried > 0 && <Line label="Paid with another month" value={formatMoney(row.carried)} tone="good" />}
         {!fullyPaid && <Line label="Left to pay" value={formatMoney(row.remaining)} strong />}
       </dl>
 
@@ -197,7 +198,7 @@ export function ContributionModal({
           </Field>
         </div>
         {!fullyPaid && Number(amount) > row.remaining && (
-          <Note>{formatMoney(Number(amount) - row.remaining)} more than is left for this month. The extra counts as paid ahead.</Note>
+          <Note>{formatMoney(Number(amount) - row.remaining)} more than is left for this month. The extra goes to the other months, oldest first.</Note>
         )}
         <MethodPicker method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
         <Field label="Note (optional)">

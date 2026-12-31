@@ -55,7 +55,7 @@ export function PaymentsTab({
   const latestRows = useRef(rows)
   latestRows.current = rows
   const due = rows.reduce((a, r) => a + r.due, 0)
-  const paid = rows.reduce((a, r) => a + Math.min(r.paid, r.due), 0)
+  const paid = rows.reduce((a, r) => a + r.due - r.remaining, 0)
   const paidCount = rows.filter((r) => r.status === 'paid').length
   const open = rows.filter((r) => r.status !== 'paid')
   const draws = summary.schedule.filter((s) => s.period === current).flatMap((s) => s.shares)
@@ -278,6 +278,10 @@ export function PaymentsTab({
                           </>
                         ) : r.status === 'paid' && r.entries.length > 0 ? (
                           <PaidOn row={r} />
+                        ) : r.status === 'paid' && r.carried > 0 ? (
+                          <>
+                            <span className="font-medium text-brand-700">Paid</span> with another month
+                          </>
                         ) : (
                           formatMoney(r.due)
                         )}

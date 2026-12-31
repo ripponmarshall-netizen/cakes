@@ -579,10 +579,20 @@ describe('the cycle at a glance', () => {
     expect(short).toBeNull()
   })
 
-  it('puts money dated outside the cycle or in the future with the nearest month', () => {
-    const odd = [pay('a', 1, 10000, '2026-01-02'), pay('b', 1, 10000, '2026-04-30')]
-    const t = summarizePartner(p, ms, odd, [], mar1)
-    const { months } = potTimeline(p, odd, [], t)
+  it('counts money in the month it was for, whatever day it was typed in', () => {
+    // A banker who starts using the app in month 2 enters month 1 in one sitting.
+    const late = [...ms.map((m) => pay(m.id, 1, 10000, '2026-02-20')), pay('a', 2, 10000, '2026-02-20')]
+    const draw = [{ ...payout('a', 1, 40000, 2000), paid_on: '2026-01-15' }]
+    const t = summarizePartner(p, ms, late, draw, mar1)
+    const { months } = potTimeline(p, late, draw, t)
+    expect(months[0]).toMatchObject({ in: 40000, out: 40000, balance: 0 }) // not J$40,000 below zero
+    expect(months[1]).toMatchObject({ in: 10000, out: 0 })
+  })
+
+  it('counts money already in for a later month now, since it is in the box', () => {
+    const ahead = [pay('a', 1, 10000, '2026-01-15'), pay('a', 4, 10000, '2026-02-20')]
+    const t = summarizePartner(p, ms, ahead, [], mar1)
+    const { months } = potTimeline(p, ahead, [], t)
     expect(months.map((m) => m.in)).toEqual([10000, 10000, 0, 0])
     expect(months[0].in + months[1].in).toBe(t.pot)
   })
@@ -634,5 +644,56 @@ describe('nowTask', () => {
     expect(nowTask(summarizePartner(p, ms, all(1), [payout('a', 1, 40000, 2000)], jan20)).kind).toBe('clear')
     expect(nowTask(summarizePartner(p, ms, [], [], new Date(2026, 0, 2))).kind).toBe('upcoming')
     expect(nowTask(summarizePartner(p, [], [], [], jan20)).kind).toBe('empty')
+  })
+})
+
+describe('two months handed over at once', () => {
+  const p = partner()
+  const ms = [member('a', 1, 1), member('b', 1, 2)]
+  const feb20 = new Date(2026, 1, 20) // month 2
+  const row = (cs: Contribution[], id: string, period: number) => periodRows(p, ms, cs, period).find((r) => r.member.id === id)!
+
+  it('settles the next month too, so it is not asked for or ticked off again', () => {
+    const cs = [contribution('a', 1, 20000)]
+    expect(row(cs, 'a', 1)).toMatchObject({ paid: 20000, carried: 0, remaining: 0, status: 'paid' })
+    expect(row(cs, 'a', 2)).toMatchObject({ paid: 0, carried: 10000, remaining: 0, status: 'paid' })
+    expect(row(cs, 'a', 3)).toMatchObject({ carried: 0, remaining: 10000, status: 'unpaid' })
+    const s = summarizePartner(p, ms, cs, [], feb20)
+    expect(s.members[0].behind).toBe(0)
+    expect(cycleMonths(p, ms, cs, s)[1]).toMatchObject({ paid: 10000, paidCount: 1 })
+    expect(paymentGrid(p, ms, cs, s.rawPeriod)[0].cells.map((c) => c.state)).toEqual(['paid', 'covered', 'later', 'later'])
+    expect(nextPayments(p, ms, cs, s).find((n) => n.member.id === 'a')).toMatchObject({ period: 3, remaining: 10000, owed: false })
+  })
+
+  it('fills the oldest gap first, and the arrears agree', () => {
+    const cs = [contribution('a', 2, 15000)]
+    expect(row(cs, 'a', 1)).toMatchObject({ carried: 5000, remaining: 5000, status: 'partial' })
+    expect(arrearsByPeriod(p, ms, cs, 'a', 2)).toEqual([{ period: 1, amount: 5000 }])
+  })
+
+  it('leaves a voided payment out', () => {
+    const cs = [{ ...contribution('a', 1, 20000), voided_at: '2026-01-20T00:00:00Z' }]
+    expect(row(cs, 'a', 2)).toMatchObject({ carried: 0, remaining: 10000 })
+  })
+
+  it('never leaves more or less to pay than the cycle does', () => {
+    for (const amounts of [[25000, 0, 3000, 0], [0, 0, 40000, 0], [5000, 5000, 5000, 30000], [60000, 0, 0, 0]]) {
+      const cs = amounts.flatMap((n, i) => (n ? [contribution('a', i + 1, n)] : []))
+      const left = [1, 2, 3, 4].reduce((n, q) => n + row(cs, 'a', q).remaining, 0)
+      expect(left).toBe(Math.max(0, 40000 - amounts.reduce((a, b) => a + b, 0)))
+    }
+  })
+})
+
+describe('a fee changed on one draw', () => {
+  it('does not change what the next draw is said to pay', () => {
+    const p = partner()
+    const ms = [member('a', 2, 1), member('b', 2, 2)]
+    const waived = payout('a', 1, 40000, 0)
+    const a = summarizePartner(p, ms, [], [waived], new Date(2026, 1, 20)).members[0]
+    expect(a.received).toBe(40000)
+    expect(a.toReceive).toBe(38000)
+    expect(a.entitlementNet).toBe(78000)
+    expect(a.entitlementFees).toBe(2000)
   })
 })
