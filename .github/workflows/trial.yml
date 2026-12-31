@@ -1,0 +1,27 @@
+name: Trial
+on:
+  push:
+    branches: [claude/tmp-sums-trial]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [iphone, chrome, small, ipad, ipad-tall]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm i --no-save @playwright/test@1.63.0 && npx playwright install --with-deps ${{ matrix.size == 'chrome' && 'chromium' || 'webkit' }}
+      - run: npx vite build --config .trial/vite.config.ts
+      - run: |
+          (cd .trial/dist && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          sleep 1
+          npx playwright test --config .trial/playwright.config.ts --project ${{ matrix.size }}
+      - if: always()
+        run: tar -C shots -cz . | base64 -w 200 | sed 's/^/@@/'
