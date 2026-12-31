@@ -108,7 +108,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer }: Moda
       <div
         ref={backdrop}
         // No backdrop blur: re-blurring the whole screen on every frame of the fade makes sheets stutter on mid-range phones.
-        className={`absolute inset-0 bg-[#1c1633]/60 ${leaving ? (flung ? '' : 'animate-fade-out') : 'animate-fade'}`}
+        className={`absolute inset-0 bg-black/40 ${leaving ? (flung ? '' : 'animate-fade-out') : 'animate-fade'}`}
         onClick={() => !leaving && onClose()}
         aria-hidden
       />
@@ -126,10 +126,10 @@ export function Modal({ open, onClose, title, subtitle, children, footer }: Moda
         <span className="grabber sm:hidden" aria-hidden />
         <div className="flex shrink-0 items-start justify-between gap-3 pb-4 pl-5 pr-2.5 pt-2 sm:pl-7 sm:pr-4 sm:pt-5">
           <div className="min-w-0 pt-2">
-            <h2 id={titleId} className="title text-[22px]">{title}</h2>
+            <h2 id={titleId} className="title text-[24px]">{title}</h2>
             {subtitle && <p id={subtitleId} className="num mt-1 text-[14px] text-ink-500">{subtitle}</p>}
           </div>
-          <IconButton label="Close" onClick={onClose} className="mr-2 mt-1 bg-well sm:mr-2">
+          <IconButton label="Close" onClick={onClose} className="mr-2 mt-1 bg-well !text-ink-900">
             <Icon name="x" size={21} />
           </IconButton>
         </div>
@@ -140,8 +140,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer }: Moda
           {children}
         </div>
         {footer && (
-          <div className="relative shrink-0 bg-surface px-4 shadow-[0_-10px_12px_rgb(var(--surface))] pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-5">
-            <div className="dock">{footer}</div>
+          <div className="relative shrink-0 bg-surface px-5 shadow-[0_-10px_12px_rgb(var(--surface))] pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-7 sm:pb-6">
+            {footer}
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 declare global {
   interface Window {
@@ -15,7 +15,7 @@ import { AuthScreen } from './components/AuthScreen'
 import { AccessGate } from './components/AccessGate'
 import { Header } from './components/Header'
 import { PartnerList } from './components/partner/PartnerList'
-import { PartnerView } from './components/partner/PartnerView'
+import { PartnerView, type Intent } from './components/partner/PartnerView'
 import { PublicStatement } from './components/PublicStatement'
 import { Spinner } from './components/ui/Spinner'
 
@@ -24,6 +24,7 @@ export default function App() {
   const admin = useAdmin(session?.user.id)
   const { route, navigate } = useHashRoute()
   const { toast } = useToast()
+  const [intent, setIntent] = useState<Intent>(null)
 
   // A write queued earlier (e.g. before closing the app offline) that the server then refused.
   useEffect(
@@ -46,18 +47,19 @@ export default function App() {
 
   const isPartner = route.name === 'partner'
 
+  const open = (id: string, why: Intent = null) => {
+    setIntent(why)
+    navigate({ name: 'partner', id })
+  }
+
   return (
-    <div className="min-h-[100dvh] pb-20">
+    <div className="min-h-[100dvh] pb-12">
       <Header onHome={isPartner ? () => navigate({ name: 'home' }) : undefined} />
       <main className="px-safe">
-        <div className="mx-auto max-w-3xl px-5 pb-8 pt-3 sm:px-8 sm:pt-6 lg:max-w-6xl">
+        <div className="mx-auto max-w-3xl px-5 pb-8 pt-1.5 sm:px-8 sm:pt-4 lg:max-w-6xl">
           {/* Keyed so each page starts fresh when you move between them. */}
-          <div key={isPartner ? route.id : 'home'} className="animate-rise">
-            {isPartner ? (
-              <PartnerView partnerId={route.id} onGone={() => navigate({ name: 'home' })} onOpen={(id) => navigate({ name: 'partner', id })} />
-            ) : (
-              <PartnerList onOpen={(id) => navigate({ name: 'partner', id })} />
-            )}
+          <div key={isPartner ? route.id : 'home'}>
+            {isPartner ? <PartnerView partnerId={route.id} intent={intent} onGone={() => navigate({ name: 'home' })} onOpen={open} /> : <PartnerList onOpen={open} />}
           </div>
         </div>
       </main>

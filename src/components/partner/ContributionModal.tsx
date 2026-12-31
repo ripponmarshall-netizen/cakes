@@ -13,7 +13,6 @@ import { Field, Input, MoneyInput } from '../ui/Input'
 import { Icon } from '../ui/Icon'
 import { MoneySlider } from '../ui/MoneySlider'
 import { Note } from '../ui/Note'
-import { tintFor } from '../ui/Avatar'
 import { MethodPicker } from './MethodPicker'
 import { VoidDialog } from './VoidDialog'
 import { Line, SectionHead, type PartnerCtx } from './shared'
@@ -182,7 +181,7 @@ export function ContributionModal({
         <h3 className="title text-[19px]">{fullyPaid ? 'Add a payment' : 'Record a payment'}</h3>
         {!fullyPaid && (
           <div>
-            <MoneySlider label={`Amount, up to ${formatMoney(row.remaining)}`} value={Number(amount) || 0} max={row.remaining} tint={tintFor(row.member.id)} onChange={(v) => setAmount(v > 0 ? String(v) : '')} />
+            <MoneySlider label={`Amount, up to ${formatMoney(row.remaining)}`} value={Number(amount) || 0} max={row.remaining} onChange={(v) => setAmount(v > 0 ? String(v) : '')} />
             <p className="num mt-1 flex justify-between text-[13px] text-ink-500">
               <span>Drag for a part payment</span>
               <span>{formatMoney(row.remaining)}</span>

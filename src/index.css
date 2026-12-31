@@ -3,78 +3,82 @@
 @tailwind utilities;
 
 /*
- * The look: Dusk. Aubergine pages, darker wells pressed into them, and one
- * apricot card per screen for the money that matters. Shapes are chunky and
- * round, shadows are soft, and people are pastel discs. Colour on *status*
- * always means the same thing:
+ * The look: a calm planner. A light grey page, white cards with big round
+ * corners, near-black type and one blue. Shapes do the work, so there are
+ * almost no shadows and no decoration. Colour on *status* always means the
+ * same thing, and always comes with a word or an icon:
  *
- *   mint    (brand)   paid, settled
- *   apricot (accent)  a draw: whose turn it is, money about to go out
- *   coral   (rose)    owed or at risk
+ *   blue  (brand)   paid, money in, what's selected
+ *   black (primary) the button to press; money going out
+ *   green (ok)      nothing owed
+ *   amber (accent)  part paid, or a warning
+ *   red   (rose)    owed or at risk
  *
- * A member's own pastel (Avatar, DotTrack) says who, never how they're doing.
+ * A member's own pastel (Avatar) says who, never how they're doing.
  * Colours are RGB channels so Tailwind's opacity modifiers work. The plain
- * :root set is Light, which print always uses; data-theme="dark" on <html>
- * is Dusk, the default (chosen before first paint in index.html).
+ * :root set is Light, the default, which print always uses; data-theme="dark"
+ * on <html> is Dark (chosen before first paint in index.html).
  *
- *   canvas    the page                well      panels that hold lists, tab tracks, fields
- *   surface   sheets                  raised    tiles, tickets and buttons standing up
- *   card      the one bright card     card-well the dark panel set into it
- *   ink-50    quiet fills             ink-100   slider and switch tracks
+ *   canvas    the page and sheets     well      white cards
+ *   raised    tiles set into a card   knob      the marker in a segmented control
+ *   card      the pale blue frame round what matters now
+ *   ink-50    quiet fills             ink-100   tracks
  *   ink-500   secondary text          ink-400   faint text       blush  big titles
  */
 :root {
-  --canvas: 236 232 222;
-  --surface: 236 232 222;
-  --well: 250 248 242;
-  --raised: 222 215 231;
+  --canvas: 239 239 241;
+  --surface: 239 239 241;
+  --well: 255 255 255;
+  --raised: 243 243 245;
   --knob: 255 255 255;
-  --blush: 74 66 107;
-  --card: 74 66 107;
-  --card-ink: 255 238 230;
-  --card-well: 55 48 85;
-  --primary: 62 54 94;
-  --primary-hover: 78 69 114;
-  --primary-ink: 255 238 230;
-  --line: 205 197 188;
-  --line-soft: 230 225 215;
-  --ink-50: 226 220 212; --ink-100: 218 211 203; --ink-200: 200 192 186; --ink-300: 142 133 154; --ink-400: 105 96 128; --ink-500: 94 85 119; --ink-600: 78 69 104; --ink-700: 66 57 92; --ink-800: 54 46 84; --ink-900: 43 35 71;
-  --brand-50: 209 232 219; --brand-100: 184 220 201; --brand-600: 28 118 84; --brand-700: 20 94 67;
-  --accent-50: 251 230 201; --accent-500: 240 184 120; --accent-600: 232 169 97; --accent-700: 130 76 12; --accent-ink: 47 40 76;
-  --rose-50: 249 217 210; --rose-500: 200 64 58; --rose-600: 180 46 44; --rose-700: 150 34 34;
-  --shadow-sheet: 0 -10px 44px rgb(47 40 76 / 0.28);
-  --shadow-pop: 0 14px 36px -8px rgb(47 40 76 / 0.45);
-  --shadow-thumb: 0 2px 6px rgb(47 40 76 / 0.22);
-  --shadow-tile: 0 6px 14px -6px rgb(47 40 76 / 0.32);
-  --shadow-card: 0 20px 34px -16px rgb(47 40 76 / 0.5);
+  --blush: 17 17 19;
+  --card: 226 236 254;
+  --card-ink: 26 84 190;
+  --card-well: 255 255 255;
+  --primary: 28 28 30;
+  --primary-hover: 54 54 58;
+  --primary-ink: 255 255 255;
+  --line: 208 208 214;
+  --line-soft: 234 234 237;
+  --ink-50: 243 243 245; --ink-100: 228 228 232; --ink-200: 208 208 214; --ink-300: 142 142 150; --ink-400: 106 106 114; --ink-500: 96 96 104; --ink-600: 78 78 86; --ink-700: 60 60 67; --ink-800: 39 39 43; --ink-900: 17 17 19;
+  --brand-50: 232 240 254; --brand-100: 206 223 252; --brand-200: 168 200 249; --brand-600: 37 107 232; --brand-700: 28 88 200; --brand-ink: 255 255 255;
+  --ok-50: 227 244 232; --ok-600: 38 154 80; --ok-700: 22 104 52;
+  --accent-50: 253 241 219; --accent-500: 240 165 60; --accent-600: 214 138 30; --accent-700: 134 78 4; --accent-ink: 17 17 19;
+  --rose-50: 253 232 230; --rose-500: 224 66 70; --rose-600: 196 38 46; --rose-700: 158 26 34;
+  --shadow-sheet: 0 -10px 44px rgb(0 0 0 / 0.14);
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.05);
+  --shadow-thumb: 0 1px 4px rgb(0 0 0 / 0.16);
+  --shadow-tile: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-bar: 0 8px 28px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.05);
   color-scheme: light;
 }
 
 @media screen {
   :root[data-theme='dark'] {
-    --canvas: 74 66 107;
-    --surface: 74 66 107;
-    --well: 55 48 85;
-    --raised: 92 83 132;
-    --knob: 92 83 132;
-    --blush: 255 222 211;
-    --card: 239 194 142;
-    --card-ink: 47 40 76;
-    --card-well: 74 66 107;
-    --primary: 255 226 214;
-    --primary-hover: 255 240 233;
-    --primary-ink: 47 40 76;
-    --line: 108 99 148;
-    --line-soft: 80 72 116;
-    --ink-50: 65 57 97; --ink-100: 47 40 75; --ink-200: 108 99 148; --ink-300: 152 143 186; --ink-400: 192 184 219; --ink-500: 207 200 229; --ink-600: 220 214 238; --ink-700: 233 228 246; --ink-800: 243 240 251; --ink-900: 255 255 255;
-    --brand-50: 58 88 104; --brand-100: 70 108 118; --brand-600: 134 222 183; --brand-700: 164 234 202;
-    --accent-50: 98 78 98; --accent-500: 239 194 142; --accent-600: 246 208 163; --accent-700: 250 214 170; --accent-ink: 47 40 76;
-    --rose-50: 108 62 92; --rose-500: 255 146 134; --rose-600: 255 170 159; --rose-700: 255 194 185;
-    --shadow-sheet: 0 -10px 44px rgb(24 18 44 / 0.6);
-    --shadow-pop: 0 16px 38px -8px rgb(24 18 44 / 0.7);
-    --shadow-thumb: 0 3px 8px rgb(24 18 44 / 0.4);
-    --shadow-tile: 0 8px 16px -6px rgb(24 18 44 / 0.5);
-    --shadow-card: 0 22px 36px -16px rgb(24 18 44 / 0.7);
+    --canvas: 15 15 17;
+    --surface: 22 22 24;
+    --well: 32 32 35;
+    --raised: 47 47 51;
+    --knob: 74 74 80;
+    --blush: 250 250 252;
+    --card: 24 42 78;
+    --card-ink: 158 194 255;
+    --card-well: 32 32 35;
+    --primary: 245 245 247;
+    --primary-hover: 255 255 255;
+    --primary-ink: 17 17 19;
+    --line: 66 66 72;
+    --line-soft: 49 49 53;
+    --ink-50: 42 42 46; --ink-100: 58 58 63; --ink-200: 78 78 85; --ink-300: 122 122 130; --ink-400: 162 162 170; --ink-500: 174 174 182; --ink-600: 192 192 199; --ink-700: 214 214 220; --ink-800: 232 232 236; --ink-900: 250 250 252;
+    --brand-50: 26 42 74; --brand-100: 34 60 110; --brand-200: 46 84 156; --brand-600: 92 152 255; --brand-700: 146 186 255; --brand-ink: 10 16 28;
+    --ok-50: 22 54 34; --ok-600: 70 196 112; --ok-700: 134 224 162;
+    --accent-50: 62 45 18; --accent-500: 240 172 76; --accent-600: 246 190 108; --accent-700: 248 204 136; --accent-ink: 17 17 19;
+    --rose-50: 72 30 34; --rose-500: 255 112 112; --rose-600: 255 138 134; --rose-700: 255 170 166;
+    --shadow-sheet: 0 -10px 44px rgb(0 0 0 / 0.5);
+    --shadow-pop: 0 16px 38px -8px rgb(0 0 0 / 0.7);
+    --shadow-thumb: 0 2px 6px rgb(0 0 0 / 0.4);
+    --shadow-tile: none;
+    --shadow-bar: 0 8px 28px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.05);
     color-scheme: dark;
   }
 }
@@ -98,7 +102,7 @@
   }
 
   ::selection {
-    background: rgb(var(--accent-500) / 0.35);
+    background: rgb(var(--brand-600) / 0.25);
   }
 
   input[type='number']::-webkit-inner-spin-button,
@@ -135,7 +139,7 @@
 @layer components {
   .title {
     @apply font-bold text-ink-900;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.022em;
     line-height: 1.15;
   }
   .fig {
@@ -144,17 +148,27 @@
     letter-spacing: -0.02em;
   }
 
-  /* A list in its well: hairlines between, none around. */
+  /* A list on one white card: hairlines between, none around. */
   .rows {
     @apply divide-y divide-line-soft rounded-2xl bg-well px-4;
+  }
+  /* A list where each row is a card of its own. */
+  .cards {
+    @apply space-y-2;
+  }
+  .cards > li {
+    @apply rounded-2xl bg-well;
   }
   .panel {
     @apply rounded-2xl bg-well;
   }
 
-  /* The bright card: one per screen. */
+  /* The pale frame round the one thing that matters now, and the white card in it. */
   .card {
-    @apply relative rounded-3xl bg-card text-card-ink shadow-card;
+    @apply relative rounded-3xl bg-card p-1.5 text-card-ink;
+  }
+  .card-in {
+    @apply rounded-[26px] bg-card-well text-ink-900;
   }
 
   /* A press sinks and springs back. */
@@ -176,37 +190,6 @@
     transform: scale(0.98);
   }
 
-  /* A sheet's buttons sit in a dark capsule; the quiet one is just its label. */
-  .dock {
-    @apply rounded-full bg-well p-1.5;
-  }
-  .dock .btn {
-    @apply rounded-full;
-  }
-  .dock .btn-secondary {
-    @apply bg-transparent shadow-none;
-  }
-
-  /*
-   * A ticket: two bites out of the sides at --cut, where the dashes run. The
-   * mask also eats box-shadows, so the shadow comes from whatever wraps it.
-   */
-  .ticket {
-    --cut: 3.5rem;
-    @apply rounded-2xl;
-    -webkit-mask:
-      radial-gradient(circle 10px at 0 var(--cut), transparent 96%, #000) left / 51% 100% no-repeat,
-      radial-gradient(circle 10px at 100% var(--cut), transparent 96%, #000) right / 51% 100% no-repeat;
-    mask:
-      radial-gradient(circle 10px at 0 var(--cut), transparent 96%, #000) left / 51% 100% no-repeat,
-      radial-gradient(circle 10px at 100% var(--cut), transparent 96%, #000) right / 51% 100% no-repeat;
-  }
-  .ticket-stub {
-    height: var(--cut);
-    border-color: color-mix(in srgb, currentColor 40%, transparent);
-    @apply mx-5 flex items-center justify-between gap-3 border-b border-dashed;
-  }
-
   /* Children arrive one after another; the eighth on come together. */
   .stagger > * {
     animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
@@ -219,12 +202,12 @@
   .stagger > :nth-child(7) { animation-delay: 255ms; }
   .stagger > :nth-child(n + 8) { animation-delay: 285ms; }
 
-  /* Real range input laid, invisible, over a DotTrack: native drag, keys and VoiceOver. */
+  /* Real range input laid, invisible, over the drawn slider: native drag, keys and VoiceOver. */
   .range {
     -webkit-appearance: none;
     appearance: none;
     touch-action: pan-y;
-    @apply absolute inset-x-0 -inset-y-2 z-10 m-0 h-auto w-full cursor-pointer opacity-0;
+    @apply absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0;
   }
   .range::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -234,6 +217,7 @@
   .range:focus-visible + * {
     outline: 2px solid rgb(var(--brand-600));
     outline-offset: 4px;
+    border-radius: 999px;
   }
 
   .burst i {
@@ -277,7 +261,8 @@
     border-radius: 50%;
     background: #fff;
     box-shadow: var(--shadow-thumb);
-    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* The overshoot of transitions.dev's "Toggle" (free tier). */
+    transition: transform 0.35s cubic-bezier(0.34, 1.35, 0.64, 1);
   }
   input.switch:checked {
     background: rgb(var(--brand-600));
@@ -301,8 +286,143 @@
   }
 
   .skeleton {
-    @apply rounded-xl bg-well;
+    @apply rounded-xl bg-ink-100;
     animation: breathe 1.4s ease-in-out infinite alternate;
+  }
+}
+
+/*
+ * Motion. These are free transitions from transitions.dev (Jakub Antalik),
+ * adapted to this app: "Page side-by-side", "Success check", "Number subtle
+ * change", "Tabs sliding" (TabBar.tsx, Segmented) and "Skeleton reveal". The
+ * rolling pot figure is in ui/AnimatedMoney.tsx and the stretchy slider in
+ * ui/MoneySlider.tsx. Their blurs are left out: WebKit repaints a blurred page
+ * in full on every frame. Reduced motion turns all of it off (see further down).
+ */
+@layer components {
+  /* A tab's page slides in from the side its tab is on. */
+  .page-slide {
+    animation: page-slide 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  /* What was loading comes into focus. */
+  .reveal {
+    animation: reveal 0.4s ease-in-out backwards;
+  }
+  /* A payment's tick turns upright while its stroke is drawn. */
+  .tick-in {
+    animation: tick-in 0.5s cubic-bezier(0.34, 1.35, 0.64, 1) backwards;
+  }
+  .tick-in path {
+    stroke-dasharray: 24;
+    animation: tick-draw 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards;
+  }
+
+  /* Only the digits that changed cross-fade: up when it grew, down when it shrank. */
+  .digit {
+    position: relative;
+    display: inline-block;
+  }
+  .digit-new {
+    display: inline-block;
+    animation: digit-in 0.455s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .digit-old {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    pointer-events: none;
+    animation: digit-out 0.455s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* The pot's rolling digits (PotFigure). */
+  .odo {
+    --odo: 1.12em;
+    display: block;
+    line-height: var(--odo);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .odo-track {
+    display: inline-flex;
+    height: var(--odo);
+  }
+  .odo-col {
+    height: var(--odo);
+    overflow: hidden;
+  }
+  .odo-stack {
+    display: flex;
+    flex-direction: column;
+  }
+  .odo-stack > span,
+  .odo-char {
+    display: block;
+    height: var(--odo);
+    text-align: center;
+  }
+
+  /* The pot's line is drawn from the first month; bars grow from their baseline. */
+  .chart-line {
+    stroke-dasharray: 1;
+    animation: chart-line 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .chart-bar {
+    transform-box: fill-box;
+    animation: chart-bar 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes page-slide {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--from, 1) * 14px));
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: rotate(80deg) translateY(10px) scale(0.6);
+  }
+}
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+@keyframes digit-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--dir, 1) * 0.14em));
+  }
+}
+@keyframes digit-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--dir, 1) * -0.14em));
+  }
+}
+@keyframes chart-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes chart-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
   }
 }
 
@@ -329,6 +449,9 @@
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .digit-old {
+    display: none;
   }
   /* A slow spin still says "working" without the motion being a problem. */
   .animate-spin {

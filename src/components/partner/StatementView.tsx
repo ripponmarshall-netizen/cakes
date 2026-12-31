@@ -80,7 +80,7 @@ export function StatementView({
               <span className="shrink-0 text-right">
                 <span className="block font-medium text-ink-900">{formatMoney(s.payout ? s.payout.net : s.net)}</span>
                 {s.payout ? (
-                  <span className="block text-[14px] text-brand-700">Paid {formatDate(s.payout.paid_on)}</span>
+                  <span className="block text-[14px] text-ok-700">Paid {formatDate(s.payout.paid_on)}</span>
                 ) : (
                   <span className={`block text-[14px] ${s.period <= summary.rawPeriod ? 'text-accent-700' : 'text-ink-500'}`}>
                     {s.period < summary.rawPeriod ? 'Due' : s.period === summary.rawPeriod ? 'This month' : 'To come'}
@@ -133,7 +133,7 @@ export function StatementView({
                   <span className={`min-w-0 flex-1 ${mine ? 'font-semibold text-ink-900' : 'text-ink-700'}`}>
                     {slot.shares.map((s) => `${names.get(s.memberId) ?? 'Member'}${s.half ? ' (½)' : ''}`).join(' & ')}
                   </span>
-                  {slot.done && <span className="shrink-0 text-[14px] font-medium text-brand-700">Paid</span>}
+                  {slot.done && <span className="shrink-0 text-[14px] font-medium text-ok-700">Paid</span>}
                 </li>
               )
             })}

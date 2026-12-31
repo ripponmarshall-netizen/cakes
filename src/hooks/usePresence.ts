@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
  * Keeps something mounted for `ms` after it's switched off, so it can play an
  * exit animation. Returns whether to render it and whether it's leaving.
  */
-export function usePresence(open: boolean, ms = 240): { mounted: boolean; leaving: boolean } {
+export function usePresence(open: boolean, ms = 260): { mounted: boolean; leaving: boolean } {
   const [mounted, setMounted] = useState(open)
   useEffect(() => {
     if (open) {

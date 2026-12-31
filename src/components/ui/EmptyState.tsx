@@ -7,7 +7,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
       {/* Empty seats round the table. */}
       <div className="stagger mb-5 flex" aria-hidden>
         {['bg-tint-lilac', 'bg-tint-sky', 'bg-tint-salmon', 'bg-tint-butter'].map((c) => (
-          <span key={c} className={`-mr-2.5 h-11 w-11 rounded-full border-2 border-white ${c}`} />
+          <span key={c} className={`-mr-2.5 h-11 w-11 rounded-full ring-[3px] ring-well ${c}`} />
         ))}
       </div>
       <h3 className="title text-[20px]">{title}</h3>

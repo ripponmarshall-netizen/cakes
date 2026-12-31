@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   arrearsByPeriod,
   buildSchedule,
+  cycleMonths,
   deductionsOf,
   drawPeriod,
   drawsDueSoon,
@@ -9,7 +10,11 @@ import {
   moveSlot,
   partnerTerms,
   noDrawMonths,
+  nextPayments,
+  nowTask,
+  paymentGrid,
   periodRows,
+  potTimeline,
   projectedShortfall,
   rawCurrentPeriod,
   scheduleOrder,
@@ -499,5 +504,135 @@ describe('deductionsOf', () => {
     const gone = { voided_at: at }
     const after = [...before, ...deductionsOf(draw, [taken()]).map((c) => ({ ...c, ...gone }))]
     expect(summarizePartner(partner(), members, after, [{ ...draw, ...gone }]).pot).toBe(pot)
+  })
+})
+
+// ─── The whole cycle at a glance ────────────────────────────────────────────
+
+describe('the cycle at a glance', () => {
+  const p = partner() // four months from Jan 15, 2026, J$10,000 a hand
+  const ms = [member('a', 1, 1), member('b', 1, 2), member('c', 1, 3), member('d', 1, 4)]
+  const pay = (id: string, period: number, amount: number, paid_on: string): Contribution => ({ ...contribution(id, period, amount), paid_on })
+  const mar1 = new Date(2026, 2, 1) // month 2
+  const cs = [
+    ...ms.map((m) => pay(m.id, 1, 10000, '2026-01-16')),
+    pay('a', 2, 10000, '2026-02-15'),
+    pay('b', 2, 4000, '2026-02-20'),
+    pay('c', 2, 10000, '2026-02-20'),
+    pay('c', 3, 10000, '2026-02-20'), // a month ahead
+    { ...pay('d', 2, 10000, '2026-02-20'), voided_at: '2026-02-21T00:00:00Z' },
+  ]
+  const out = [{ ...payout('a', 1, 40000, 2000), paid_on: '2026-01-20' }]
+  const s = summarizePartner(p, ms, cs, out, mar1)
+
+  it('says how much of each month is in, and who draws', () => {
+    const [jan, feb, mar] = cycleMonths(p, ms, cs, s)
+    expect(jan).toMatchObject({ due: 40000, paid: 40000, share: 1, paidCount: 4, memberCount: 4 })
+    expect(feb).toMatchObject({ paid: 24000, share: 0.6, paidCount: 2 })
+    expect(mar.share).toBe(0.25)
+    expect(jan.draws.map((d) => d.memberId)).toEqual(['a'])
+  })
+
+  it('counts nobody for more than their share of a month', () => {
+    const extra = [...cs, pay('a', 1, 90000, '2026-01-17')]
+    expect(cycleMonths(p, ms, extra, summarizePartner(p, ms, extra, out, mar1))[0].share).toBe(1)
+  })
+
+  it('shows who paid, part paid or missed each month', () => {
+    const states = (raw: number, list = cs) => Object.fromEntries(paymentGrid(p, ms, list, raw).map((r) => [r.member.id, r.cells.map((c) => c.state).join(' ')]))
+    expect(states(2)).toEqual({ a: 'paid paid later later', b: 'paid part later later', c: 'paid paid paid later', d: 'paid due later later' })
+    // A month on, what wasn't paid is missed.
+    expect(states(3).d).toBe('paid missed due later')
+    // Before the start nobody owes anything.
+    expect(states(0, []).a).toBe('later later later later')
+    // The cycle is over: everything unpaid is missed.
+    expect(states(5).d).toBe('paid missed missed missed')
+  })
+
+  it("doesn't call a month missed when the money was put against another", () => {
+    const misfiled = [pay('a', 1, 10000, '2026-01-16'), pay('a', 3, 10000, '2026-02-16')]
+    expect(paymentGrid(p, ms, misfiled, 2)[0].cells.map((c) => c.state)).toEqual(['paid', 'covered', 'paid', 'later'])
+  })
+
+  it('lines up the next payment from each member, those who owe first', () => {
+    expect(nextPayments(p, ms, cs, s).map((n) => [n.member.id, n.period, n.remaining, n.owed])).toEqual([
+      ['b', 2, 6000, true],
+      ['d', 2, 10000, true],
+      ['a', 3, 10000, false],
+      ['c', 4, 10000, false],
+    ])
+  })
+
+  it('runs the pot through the past to exactly what it holds now', () => {
+    const { months } = potTimeline(p, cs, out, s)
+    expect(months[0]).toMatchObject({ state: 'past', in: 40000, out: 40000, toCome: 0, toPay: 0, balance: 0 })
+    const actual = months.reduce((n, m) => n + m.in - m.out, 0)
+    expect(actual).toBe(s.pot)
+    expect(s.pot).toBe(34000)
+  })
+
+  it('expects arrears this month, then dues less what was paid ahead, down to nothing left', () => {
+    const { months, short } = potTimeline(p, cs, out, s)
+    expect(months[1]).toMatchObject({ state: 'now', in: 34000, toCome: 16000, toPay: 40000, balance: 10000 })
+    expect(months[2]).toMatchObject({ state: 'ahead', in: 0, out: 0, toCome: 30000, toPay: 40000, balance: 0 })
+    expect(months[3]).toMatchObject({ toCome: 40000, toPay: 40000, balance: 0 })
+    expect(short).toBeNull()
+  })
+
+  it('puts money dated outside the cycle or in the future with the nearest month', () => {
+    const odd = [pay('a', 1, 10000, '2026-01-02'), pay('b', 1, 10000, '2026-04-30')]
+    const t = summarizePartner(p, ms, odd, [], mar1)
+    const { months } = potTimeline(p, odd, [], t)
+    expect(months.map((m) => m.in)).toEqual([10000, 10000, 0, 0])
+    expect(months[0].in + months[1].in).toBe(t.pot)
+  })
+
+  it('starts an upcoming cycle from what has been paid already', () => {
+    const early = [pay('a', 1, 10000, '2026-01-02')]
+    const t = summarizePartner(p, ms, early, [], new Date(2026, 0, 5))
+    const { months } = potTimeline(p, early, [], t)
+    expect(months[0]).toMatchObject({ state: 'ahead', in: 0, toCome: 30000, toPay: 40000, balance: 0 })
+    expect(months[3].balance).toBe(0)
+  })
+
+  it('handles half hands and replaced members, and ends at zero', () => {
+    const q = partner({ hand_amount: 15000, term_months: 3, no_draw_months: [] })
+    const old: Member = { ...member('old', 1, 1), replaced_by: 'new', transfer_mode: 'buyout', left_on: '2026-02-01' }
+    const people = [old, member('new', 1, 2), member('h1', 0.5, 3), member('h2', 0.5, 4), member('z', 1, 5)]
+    const paid = [pay('old', 1, 15000, '2026-01-15'), pay('h1', 1, 7500, '2026-01-15')]
+    const t = summarizePartner(q, people, paid, [], new Date(2026, 1, 20))
+    const { months } = potTimeline(q, paid, [], t)
+    expect(months.reduce((n, m) => n + m.in, 0)).toBe(t.pot)
+    expect(months[2].balance).toBe(0)
+    expect(paymentGrid(q, people, paid, t.rawPeriod).map((r) => r.member.id)).toEqual(['new', 'h1', 'h2', 'z'])
+  })
+
+  it('warns when the draws ahead outrun the money', () => {
+    const gap = partner({ no_draw_months: [4] }) // four draws over the first three months
+    const t = summarizePartner(gap, ms, [], [], new Date(2026, 0, 20))
+    expect(potTimeline(gap, [], [], t).short).toEqual({ period: 3, amount: 40000 })
+  })
+})
+
+describe('nowTask', () => {
+  const p = partner()
+  const ms = [member('a', 1, 1), member('b', 1, 2), member('c', 1, 3), member('d', 1, 4)]
+  const all = (period: number) => ms.map((m) => contribution(m.id, period, 10000))
+  const jan20 = new Date(2026, 0, 20)
+
+  it('pays the draw once the pot covers it', () => {
+    expect(nowTask(summarizePartner(p, ms, all(1), [], jan20))).toMatchObject({ kind: 'draw', overdue: false, share: { memberId: 'a' } })
+    // Their own arrears can come out of it.
+    expect(nowTask(summarizePartner(p, ms, all(1).slice(1), [], jan20)).kind).toBe('draw')
+  })
+  it('collects first while the pot is short, and says which draw is waiting', () => {
+    const t = nowTask(summarizePartner(p, ms, all(1).slice(0, 2), [], jan20))
+    expect(t).toMatchObject({ kind: 'collect', waiting: { memberId: 'a' } })
+    expect(t.kind === 'collect' && t.behind.map((m) => m.member.id)).toEqual(['c', 'd'])
+  })
+  it('has nothing to do when everyone is paid up and the draw is out', () => {
+    expect(nowTask(summarizePartner(p, ms, all(1), [payout('a', 1, 40000, 2000)], jan20)).kind).toBe('clear')
+    expect(nowTask(summarizePartner(p, ms, [], [], new Date(2026, 0, 2))).kind).toBe('upcoming')
+    expect(nowTask(summarizePartner(p, [], [], [], jan20)).kind).toBe('empty')
   })
 })

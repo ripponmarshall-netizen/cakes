@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 
 // 16px text: anything smaller makes iOS Safari zoom the page in on focus.
 const fieldBase =
-  'block w-full rounded-xl border border-line/70 bg-well px-3.5 py-3 text-base text-ink-900 placeholder:text-ink-300 transition-colors duration-150 hover:border-ink-300 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:text-ink-400'
+  'block w-full rounded-xl border border-line/60 bg-well px-3.5 py-3 text-base text-ink-900 placeholder:text-ink-300 transition-colors duration-150 hover:border-ink-300 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:text-ink-400'
 
 /**
  * A labelled form control. Pass `group` when the child is a set of buttons
@@ -72,9 +72,9 @@ export function Toggle({
 }
 
 /**
- * One choice out of a few. `md` is a segmented control inside forms; `lg` is
- * the partner's tab bar, a pill sliding along a dark track. The tab
- * bar is announced as tabs, the smaller ones as a radio group.
+ * One choice out of a few, with a pill that slides to it (transitions.dev's
+ * "Tabs sliding"). `md` sits inside forms and is announced as a radio group;
+ * `lg` switches between views of a page and is announced as tabs.
  */
 export function Segmented<T extends string>({
   value,
@@ -119,9 +119,9 @@ export function Segmented<T extends string>({
       {/* Always the first child: the buttons are found as children[i + 1]. */}
       <span
         aria-hidden
-        className={`absolute left-0 ${settled ? 'transition-[transform,width] duration-300 ease-spring' : ''} ${
+        className={`absolute left-0 ${settled ? 'transition-[transform,width] duration-[250ms] ease-glide' : ''} ${
           tabs ? 'inset-y-1.5' : 'inset-y-1'
-        } -z-10 rounded-full bg-knob shadow-thumb`}
+        } -z-10 rounded-full ${tabs ? 'bg-raised' : 'bg-knob shadow-thumb'}`}
         style={mark ? { width: mark.width, transform: `translateX(${mark.left}px)` } : { opacity: 0 }}
       />
       {options.map((o) => {

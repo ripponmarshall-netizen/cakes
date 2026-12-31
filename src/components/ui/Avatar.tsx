@@ -25,12 +25,12 @@ export function Avatar({ id, name, size = 40, done = false, className = '' }: { 
   return (
     <span
       aria-hidden
-      className={`relative inline-flex shrink-0 select-none items-center justify-center rounded-full border-2 border-white font-bold text-tint-ink ${tintBg[tintFor(id)]} ${className}`}
+      className={`relative inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold text-tint-ink ${tintBg[tintFor(id)]} ${className}`}
       style={{ width: size, height: size, fontSize: size * 0.34 }}
     >
       {initials(name)}
       {done && (
-        <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-brand-600 text-canvas">
+        <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-brand-600 text-brand-ink ring-2 ring-well">
           <Icon name="check" size={11} strokeWidth={3.5} />
         </span>
       )}
