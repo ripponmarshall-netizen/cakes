@@ -101,7 +101,7 @@ export function recordCashCount(row: { partner_id: string; counted_on: string; c
 /** What to tell the banker once a write settles. Returns null when there's nothing to add. */
 export function outcomeMessage(o: Outcome): { text: string; tone: 'info' | 'error' } | null {
   if (o === 'saved') return null
-  if (o === 'queued') return { text: 'Saved on this phone — it will sync when you’re back online.', tone: 'info' }
+  if (o === 'queued') return { text: 'Saved on this phone. It will sync when you’re back online.', tone: 'info' }
   if (o.failed === 'Cancelled') return null
   return { text: `Not saved: ${o.failed}`, tone: 'error' }
 }

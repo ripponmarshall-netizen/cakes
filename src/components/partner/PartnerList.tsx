@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useLedger } from '../../hooks/usePartnerData'
-import { drawsDueSoon, summarizePartner, toCents, type PartnerSummary } from '../../lib/calc'
+import { drawsDueSoon, nowTask, periodStartDate, summarizePartner, toCents, type NowTask, type PartnerSummary } from '../../lib/calc'
 import { downloadFile } from '../../lib/csv'
-import { formatDate, formatMoney, periodLabel, plural, todayIso } from '../../lib/format'
+import { formatDate, formatMoney, plural, todayIso } from '../../lib/format'
+import { nowWords } from '../../lib/now'
 import { cycleSegments } from '../../lib/ring'
 import { useToday } from '../../hooks/useToday'
 import { fetchAll } from '../../lib/fetchAll'
@@ -11,23 +12,33 @@ import { useToast } from '../ui/Toast'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
-import { CardMoney } from '../ui/AnimatedMoney'
+import { PotFigure } from '../ui/AnimatedMoney'
 import { Avatar } from '../ui/Avatar'
+import { Badge } from '../ui/Badge'
 import { CycleRing } from '../ui/CycleRing'
+import { DateTile } from '../ui/DateTile'
 import { LoadError } from '../ui/LoadError'
 import { Note } from '../ui/Note'
 import { PageSkeleton } from '../ui/Skeleton'
 import { PartnerForm } from './PartnerForm'
-import { SectionHead, Stats } from './shared'
+import { NowCard } from './NowCard'
+import type { Intent } from './PartnerView'
+import { PageHead, RoundButton, SectionHead, Stats } from './shared'
 
 interface Row {
   partner: Partner
   summary: PartnerSummary
 }
 
+/** Which partner's task goes in the card at the top: a late draw, a draw, then money to collect. */
+function pressing(t: NowTask): number {
+  if (t.kind === 'draw') return t.overdue ? 0 : 1
+  return ['collect', 'empty', 'finished', 'clear', 'upcoming'].indexOf(t.kind) + 2
+}
+
 const statusRank: Record<PartnerSummary['status'], number> = { active: 0, upcoming: 1, complete: 2 }
 
-export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
+export function PartnerList({ onOpen }: { onOpen: (id: string, intent?: Intent) => void }) {
   const ledger = useLedger()
   const today = useToday()
   const { toast } = useToast()
@@ -104,61 +115,70 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
   if (!ledger.ready) return ledger.error ? <LoadError message={ledger.error} retry={ledger.reload} /> : <PageSkeleton />
 
   const negative = rows.filter((r) => r.summary.pot < 0).length
+  const top = rows.map((r) => ({ ...r, task: nowTask(r.summary) })).sort((a, b) => pressing(a.task) - pressing(b.task))[0]
+  const words = top && nowWords(top.partner, top.summary, top.task)
+  // The draw in the card isn't repeated in the list under it.
+  const onCard = top?.task.kind === 'draw' ? top.task.share : null
+  const drawsNext = dueSoon.filter((d) => !(d.partner.id === top?.partner.id && d.share.slotIndex === onCard?.slotIndex && d.share.memberId === onCard.memberId))
 
   return (
-    <div>
+    <div className="reveal">
       {ledger.error && (
         <Note tone="gold" className="mb-5">
           Showing the copy saved on this phone. {ledger.error}
         </Note>
       )}
+      <PageHead
+        title="Partners"
+        right={
+          rows.length > 0 && (
+            <RoundButton label="New partner" onClick={() => setCreating(true)}>
+              <Icon name="plus" size={21} strokeWidth={2.1} />
+            </RoundButton>
+          )
+        }
+      />
 
       {rows.length === 0 ? (
         <EmptyState title="Start your first partner" action={<Button onClick={() => setCreating(true)}>New partner</Button>}>
           Set the hand, how many months it runs and your fee. Then add members and start ticking off payments.
         </EmptyState>
       ) : (
-        // iPad in landscape: the totals and what needs doing on the left, the partners beside them.
-        <div className="space-y-9 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-14 lg:space-y-0">
-          <div className="space-y-9">
-            <section className="card p-2">
-              <div className="px-4 pb-6 pt-4">
-                <p className="text-[15px] font-medium text-card-ink/85">Cash in hand</p>
-                <CardMoney value={totals.pot} taken={100} className="mt-2" />
-                <p className="num mt-3 text-[14px] text-card-ink/85">
-                  {negative > 0
-                    ? `${plural(negative, 'pot is', 'pots are')} below zero: more paid out than collected`
-                    : totals.behind > 0
-                      ? `Should be ${formatMoney(totals.potIfPaidUp)}`
-                      : 'Everyone is paid up'}
-                </p>
+        // iPad in landscape: what needs doing on the left, the partners and totals beside it.
+        <div className="space-y-7 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10 lg:space-y-0">
+          <div className="space-y-7">
+            {words && (
+              <div className="animate-rise">
+                <NowCard
+                  label={words.label}
+                  right={words.right}
+                  urgent={words.urgent}
+                  title={words.title}
+                  sub={rows.length > 1 ? [words.sub, top.partner.name].filter(Boolean).join(' ') : words.sub}
+                  action={{ label: words.action, onClick: () => onOpen(top.partner.id, 'now') }}
+                />
               </div>
-              <Stats
-                inCard
-                stats={[
-                  { label: 'Owed now', value: totals.behind },
-                  { label: 'At risk', value: totals.exposure },
-                  { label: 'Your fees', value: totals.feesEarned, sub: totals.feesProjected > totals.feesEarned ? (money) => `of ${money(totals.feesProjected)}` : undefined },
-                ]}
-              />
-            </section>
+            )}
 
-            {dueSoon.length > 0 && (
+            {drawsNext.length > 0 && (
               <section>
-                <SectionHead title="Draws to pay" right={owed(dueSoon, (d) => d.share.net)} />
-                <ul className="rows stagger">
-                  {dueSoon.map(({ partner, share, member, overdue }) => (
-                    <LedgerRow
-                      key={`${partner.id}-${share.slotIndex}-${share.memberId}`}
-                      onClick={() => onOpen(partner.id)}
-                      id={share.memberId}
-                      name={member?.name ?? 'Former member'}
-                      sub={partner.name}
-                      value={formatMoney(share.net)}
-                      note={overdue ? `Overdue since ${periodLabel(partner.start_date, share.period)}` : periodLabel(partner.start_date, share.period)}
-                      noteTone={overdue ? 'text-rose-600' : 'text-accent-700'}
-                    />
-                  ))}
+                <SectionHead title="Draws to pay" right={owed(drawsNext, (d) => d.share.net)} />
+                <ul className="cards">
+                  {drawsNext.map(({ partner, share, member, overdue }) => {
+                    const start = periodStartDate(partner.start_date, share.period)
+                    return (
+                      <li key={`${partner.id}-${share.slotIndex}-${share.memberId}`}>
+                        <button type="button" onClick={() => onOpen(partner.id)} className="tap flex w-full items-center gap-3.5 p-2.5 pr-5 text-left">
+                          <DateTile top={start.toLocaleDateString('en-US', { month: 'short' })} bottom={String(start.getDate())} tone={overdue ? 'now' : 'plain'} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold text-ink-900">{member?.name ?? 'Former member'}</span>
+                            <span className={`block truncate text-[14px] ${overdue ? 'font-medium text-rose-600' : 'text-ink-500'}`}>{overdue ? 'Overdue' : partner.name}</span>
+                          </span>
+                          <span className="fig shrink-0 text-[16px] text-ink-900">{formatMoney(share.net)}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
                 </ul>
               </section>
             )}
@@ -166,76 +186,82 @@ export function PartnerList({ onOpen }: { onOpen: (id: string) => void }) {
             {owing.length > 0 && (
               <section>
                 <SectionHead title="Behind on payments" right={owed(owing, (o) => o.m.behind)} />
-                <ul className="rows stagger">
-                  {(allOwing ? owing : owing.slice(0, 6)).map(({ partner, m }) => (
-                    <LedgerRow
-                      key={m.member.id}
-                      onClick={() => onOpen(partner.id)}
-                      id={m.member.id}
-                      name={m.member.name}
-                      sub={partner.name}
-                      value={formatMoney(m.behind)}
-                      note={m.risk === 'high' ? 'Already drew' : undefined}
-                      noteTone="text-rose-600"
-                    />
+                <ul className="cards">
+                  {(allOwing ? owing : owing.slice(0, 5)).map(({ partner, m }) => (
+                    <li key={m.member.id}>
+                      <button type="button" onClick={() => onOpen(partner.id)} className="tap flex w-full items-center gap-3.5 py-3 pl-3.5 pr-5 text-left">
+                        <Avatar id={m.member.id} name={m.member.name} size={44} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-ink-900">{m.member.name}</span>
+                          <span className={`block truncate text-[14px] ${m.risk === 'high' ? 'font-medium text-rose-600' : 'text-ink-500'}`}>{m.risk === 'high' ? 'Already drew' : partner.name}</span>
+                        </span>
+                        <span className="fig shrink-0 text-[16px] text-ink-900">{formatMoney(m.behind)}</span>
+                      </button>
+                    </li>
                   ))}
                 </ul>
-                {owing.length > 6 && (
-                  <button type="button" onClick={() => setAllOwing((v) => !v)} className="tap h-11 text-[14px] font-semibold text-ink-600 hover:text-ink-900">
-                    {allOwing ? 'Show fewer' : `Show all ${owing.length}`}
+                {owing.length > 5 && (
+                  <button type="button" onClick={() => setAllOwing((v) => !v)} className="tap mt-1 h-11 text-[15px] font-semibold text-brand-700">
+                    {allOwing ? 'Show fewer' : `See all ${owing.length}`}
                   </button>
                 )}
               </section>
             )}
           </div>
 
-          <div>
-            <SectionHead
-              title="Partners"
-              right={
-                <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
-                  <Icon name="plus" size={16} /> New
-                </Button>
-              }
-            />
-            <ul className="rows stagger">
-              {rows.map((r) => (
-                <PartnerRow key={r.partner.id} row={r} onOpen={() => onOpen(r.partner.id)} />
-              ))}
-            </ul>
+          <div className="space-y-7">
+            <section>
+              {rows.length > 1 && <SectionHead title="Your partners" />}
+              <ul className="cards">
+                {rows.map((r) => (
+                  <PartnerRow key={r.partner.id} row={r} onOpen={() => onOpen(r.partner.id)} />
+                ))}
+              </ul>
+            </section>
 
-            <button
-              type="button"
-              onClick={backup}
-              disabled={backingUp}
-              className="tap mt-5 flex min-h-[44px] items-center gap-2.5 text-left text-[14px] text-ink-500 hover:text-ink-900 disabled:opacity-50"
-            >
-              <Icon name="download" size={17} className="shrink-0" /> {backingUp ? 'Preparing the backup…' : 'Download a backup of everything'}
-            </button>
+            <section>
+              <div className="panel px-5 pb-5 pt-4">
+                <div className="flex min-h-[2rem] items-center justify-between gap-3">
+                  <h2 className="text-[15px] font-medium text-ink-500">Cash in hand</h2>
+                  {negative > 0 ? (
+                    <Badge chip tone="red">{plural(negative, 'pot')} below zero</Badge>
+                  ) : totals.behind > 0 ? (
+                    <Badge chip tone="red">{formatMoney(totals.behind)} owed</Badge>
+                  ) : (
+                    <Badge chip tone="green">All paid up</Badge>
+                  )}
+                </div>
+                <PotFigure value={totals.pot} taken={84} className="mt-1 text-ink-900" />
+                {(negative > 0 || totals.behind > 0) && (
+                  <p className="num mt-1.5 text-[14px] text-ink-500">
+                    {negative > 0 ? 'More has been paid out than collected there.' : `It would be ${formatMoney(totals.potIfPaidUp)} if nobody owed.`}
+                  </p>
+                )}
+              </div>
+              <div className="mt-2">
+                <Stats
+                  stats={[
+                    { label: 'Owed now', value: totals.behind },
+                    { label: 'At risk', value: totals.exposure },
+                    { label: 'Your fees', value: totals.feesEarned, sub: totals.feesProjected > totals.feesEarned ? (money) => `of ${money(totals.feesProjected)}` : undefined },
+                  ]}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={backup}
+                disabled={backingUp}
+                className="tap mt-4 flex min-h-[44px] items-center gap-2.5 text-left text-[14px] text-ink-500 hover:text-ink-900 disabled:opacity-50"
+              >
+                <Icon name="download" size={17} className="shrink-0" /> {backingUp ? 'Preparing the backup…' : 'Download a backup of everything'}
+              </button>
+            </section>
           </div>
         </div>
       )}
 
-      <PartnerForm open={creating} onClose={() => setCreating(false)} onCreated={onOpen} />
+      <PartnerForm open={creating} onClose={() => setCreating(false)} onCreated={(id) => onOpen(id)} />
     </div>
-  )
-}
-
-function LedgerRow({ id, name, sub, value, note, noteTone = '', onClick }: { id: string; name: string; sub: string; value: string; note?: string; noteTone?: string; onClick: () => void }) {
-  return (
-    <li>
-      <button type="button" onClick={onClick} className="tap flex w-full items-center gap-3 py-3 text-left">
-        <Avatar id={id} name={name} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-ink-900">{name}</span>
-          <span className="block truncate text-[13.5px] text-ink-500">{sub}</span>
-        </span>
-        <span className="shrink-0 text-right">
-          <span className="fig block text-[16px] text-ink-900">{value}</span>
-          {note && <span className={`num block text-[13.5px] ${noteTone}`}>{note}</span>}
-        </span>
-      </button>
-    </li>
   )
 }
 
@@ -245,15 +271,17 @@ function PartnerRow({ row, onOpen }: { row: Row; onOpen: () => void }) {
     s.status === 'upcoming' ? `Starts ${formatDate(partner.start_date)}` : s.status === 'complete' ? 'Finished' : `Month ${s.period} of ${partner.term_months}`
   return (
     <li>
-      <button type="button" onClick={onOpen} className="tap flex w-full items-center gap-4 py-4 text-left">
-        <CycleRing segments={cycleSegments(partner, s)} size={46} stroke={6.5} />
+      <button type="button" onClick={onOpen} className="tap flex w-full items-center gap-4 p-4 pr-5 text-left">
+        <CycleRing segments={cycleSegments(partner, s)} size={52} stroke={6.5}>
+          <span className="fig text-[16px] text-ink-900">{s.status === 'upcoming' ? partner.term_months : s.period}</span>
+        </CycleRing>
         <span className="min-w-0 flex-1">
           <span className="title line-clamp-2 break-words text-[17px]">{partner.name}</span>
-          <span className="num mt-1 block text-[13.5px] text-ink-500">{when}</span>
+          <span className="num mt-1 block text-[14px] text-ink-500">{when}</span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={`fig block text-[18px] ${s.pot < 0 ? 'text-rose-600' : 'text-ink-900'}`}>{formatMoney(s.pot)}</span>
-          <span className={`num mt-0.5 block text-[13.5px] ${s.behind > 0 ? 'text-rose-600' : 'text-ink-500'}`}>
+          <span className={`fig block text-[17px] ${s.pot < 0 ? 'text-rose-600' : 'text-ink-900'}`}>{formatMoney(s.pot)}</span>
+          <span className={`num mt-0.5 block text-[14px] ${s.behind > 0 ? 'text-rose-600' : 'text-ink-500'}`}>
             {s.behind > 0 ? `${formatMoney(s.behind)} owed` : s.status === 'active' ? 'Paid up' : 'In the pot'}
           </span>
         </span>

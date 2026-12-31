@@ -42,17 +42,25 @@ tests in `calc.test.ts` (`npm test`).
 
 ## Features
 
-- **Home dashboard** — across every partner: cash in hand, owed now, money at
-  risk, your fees, the draws to pay, and who's behind.
-- **Payments** — month-by-month checklist, with every month of the cycle in a
-  strip along the top. Tick someone as paid in one tap (with
+- **Home** — the one thing most worth doing now across every partner, then the
+  draws to pay, who's behind, cash in hand, money at risk and your fees.
+- **Today** — a partner's opening page: the months as rings, a card with what to
+  do now (pay a draw, collect, start the next round), the pot, and the pot month
+  by month: what happened, then what's expected if everyone pays.
+- **Calendar** — the cycle as a calendar of months, shaded by how much is in and
+  marked where someone draws. The picked month's checklist is underneath.
+  **Everyone** shows members against months: paid, part paid, due, missed.
+  Tick someone as paid in one tap (with
   **Undo** and a WhatsApp **receipt** on the confirmation), *Mark all paid*,
   or drag a slider to
   record part payments with method (cash / bank transfer / Lynk / other),
   reference, date and note. Each row shows earlier months still owed. One-tap
   WhatsApp nudge for anyone unpaid.
-- **Members** — whole or half hands, what they've paid, behind/ahead, what
-  they'll receive, draw months, and an **at-risk** flag once they've drawn.
+- **Members** — whole or half hands, behind/ahead, draw months, and what they've
+  paid in against what they've drawn as two bars on one scale, with an
+  **at-risk** amount once they've drawn more than they've paid.
+- **Record** — the round plus button: a payment from anyone (it opens on the
+  month they owe), a draw, a cash count or a new member.
 - **Draws** — the full schedule, with shared half-hand slots. *Reorder* turns on
   arrows to swap neighbours; tap a name there to **move a draw to any open
   position**, or *Draw lots* to shuffle the unpaid ones. *Pay out* records a
@@ -90,7 +98,7 @@ tests in `calc.test.ts` (`npm test`).
   connection records it once.
 - **Next round** — when a cycle ends, start the next one with the same
   members and settings in one step.
-- **Account** — tap your disc (top right) for the look (Dusk, light, or Auto to follow the phone), to add or
+- **Account** — tap your disc (top right) for the look (light, dark, or Auto to follow the phone), to add or
   remove co-bankers by email, and to sign out.
 - **Several partners** side by side, each with its own settings.
 - **Realtime sync** between bankers' devices.
@@ -175,16 +183,24 @@ src/
                 (queued, retry-safe writes), ledgerWrites.ts, rounds.ts,
                 supabaseStubs.ts (keeps unused Supabase Storage/Functions
                 out of the bundle; see vite.config.ts)
+                now.ts (the words on the "now" card)
   hooks/        useLiveTable (realtime), usePartnerData, useAdmin, useHashRoute
   components/
     AuthScreen, AccessGate, Header, Logo, PublicStatement, OfflineBanner,
     BankersModal
-    partner/    PartnerList (dashboard), PartnerView, PaymentsTab, MembersTab,
-                DrawsTab, PartnerForm, MemberModal, ContributionModal,
+    partner/    PartnerList (home), PartnerView (tabs and sheets), TabBar,
+                TodayTab (NowCard, MonthStrip, PotChart), PaymentsTab
+                (CycleCalendar, PaymentGrid), DrawsTab, MembersTab,
+                RecordModal, PartnerForm, MemberModal, ContributionModal,
                 PayoutModal, StatementView/Modal, ReplaceMemberModal,
                 RemindModal, HistoryModal, ExportModal, VoidDialog,
                 CashCountModal, NextRoundModal
     ui/         Button, Input, Modal, Confirm, Toast, Badge, Note (the one
-                callout style), CycleRing, Icon, …
+                callout style), CycleRing, DateTile, Tick, Icon, …
 supabase/migrations/   schema + RLS
 ```
+
+## Credits
+
+A few motions are adapted from transitions.dev, affectUI and UI Arc, all free to
+use. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

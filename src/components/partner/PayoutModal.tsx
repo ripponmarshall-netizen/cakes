@@ -10,7 +10,7 @@ import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field, Input, MoneyInput } from '../ui/Input'
 import { Note } from '../ui/Note'
-import { CardMoney } from '../ui/AnimatedMoney'
+import { PotFigure } from '../ui/AnimatedMoney'
 import { Avatar } from '../ui/Avatar'
 import { MethodPicker } from './MethodPicker'
 import { lastMethod, rememberMethod } from './ContributionModal'
@@ -110,7 +110,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
       profile?.display_name,
     )
     const phone = member.phone
-    toast(`${formatMoney(handed)} paid to ${member.name}`, 'success', {
+    const takeBack = toast(`${formatMoney(handed)} paid to ${member.name}`, 'success', {
       actions: normalizePhone(phone)
         ? [
             {
@@ -125,8 +125,10 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
     })
     onClose()
     const msg = outcomeMessage(await written.done)
-    // A refused draw stays on screen until it's dismissed (RefusedDraws), so no toast for it.
-    if (msg && msg.tone !== 'error') toast(msg.text, msg.tone)
+    // A refused draw stays on screen until it's dismissed (RefusedDraws), so no toast
+    // for it, and the one that said it was paid goes.
+    if (msg?.tone === 'error') takeBack()
+    else if (msg) toast(msg.text, msg.tone)
   }
 
   const handLabel = share.half ? ', ½ hand' : Number(member.hands) > 1 ? `, hand ${share.handNo}` : ''
@@ -151,25 +153,21 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
       <form id="payout-form" onSubmit={submit} className="space-y-4">
         {alreadyPaid && <Note tone="gold" role="alert">This draw has just been paid by another banker. Nothing more to do here.</Note>}
 
-        {/* What they walk away with, as the ticket they'd be handed. */}
-        <div className="drop-shadow-lg">
-          <div className="ticket bg-card pb-5 text-card-ink">
-            <div className="ticket-stub">
-              <span className="flex min-w-0 items-center gap-2.5 font-semibold">
-                <Avatar id={member.id} name={member.name} size={34} />
-                <span className="truncate">{member.name} receives</span>
-              </span>
-            </div>
-            <div className="px-5 pt-4">
-              <CardMoney value={handOverC / 100} taken={84} />
-              {(feeN > 0 || deductC > 0) && (
-                <dl className="num mt-4 space-y-1.5 text-[15px]">
-                  <Sum label="Draw" value={formatMoney(grossN)} />
-                  {feeN > 0 && <Sum label="Banker fee" value={`−${formatMoney(feeN)}`} />}
-                  {deductC > 0 && <Sum label="Owed, taken out" value={`−${formatMoney(deductC / 100)}`} />}
-                </dl>
-              )}
-            </div>
+        {/* What they walk away with. */}
+        <div className="card">
+          <p className="flex min-w-0 items-center gap-2.5 px-3 pb-2.5 pt-1.5 text-[14px] font-semibold">
+            <Avatar id={member.id} name={member.name} size={30} />
+            <span className="truncate">{member.name} receives</span>
+          </p>
+          <div className="card-in px-5 py-4">
+            <PotFigure value={handOverC / 100} taken={96} max={40} />
+            {(feeN > 0 || deductC > 0) && (
+              <dl className="num mt-3 space-y-1.5 border-t border-line-soft pt-3 text-[15px]">
+                <Sum label="Draw" value={formatMoney(grossN)} />
+                {feeN > 0 && <Sum label="Banker fee" value={`−${formatMoney(feeN)}`} />}
+                {deductC > 0 && <Sum label="Owed, taken out" value={`−${formatMoney(deductC / 100)}`} />}
+              </dl>
+            )}
           </div>
         </div>
 
@@ -218,7 +216,7 @@ export function PayoutModal({ ctx, share: liveShare, onClose }: { ctx: PartnerCt
 function Sum({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-card-ink/85">{label}</dt>
+      <dt className="text-ink-500">{label}</dt>
       <dd className="font-semibold">{value}</dd>
     </div>
   )

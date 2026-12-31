@@ -69,7 +69,7 @@ export function RemindModal({ ctx, open, onClose }: { ctx: PartnerCtx; open: boo
                     rel="noreferrer"
                     onClick={() => logMessage(partner.id, m.member.id, 'reminder')}
                     aria-label={`${done ? 'Sent today. Send again' : 'Send'}: WhatsApp reminder to ${m.member.name}`}
-                    className={done ? '!text-brand-700' : ''}
+                    className={done ? '!text-ok-700' : ''}
                   >
                     <Icon name={done ? 'check' : 'message'} size={16} /> {done ? 'Sent' : 'Send'}
                   </LinkButton>

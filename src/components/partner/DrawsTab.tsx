@@ -9,11 +9,11 @@ import { useToast } from '../ui/Toast'
 import { useConfirm } from '../ui/Confirm'
 import { Button, IconButton } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
-import { Avatar } from '../ui/Avatar'
+import { DateTile } from '../ui/DateTile'
 import { Icon } from '../ui/Icon'
 import { Note } from '../ui/Note'
 import { VoidDialog } from './VoidDialog'
-import type { PartnerCtx } from './shared'
+import { PageHead, type PartnerCtx } from './shared'
 import { useLast } from '../../hooks/usePresence'
 
 export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawShare) => void }) {
@@ -90,30 +90,33 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <div className="num min-w-0">
-          <p className="fig text-[24px] leading-[1.15] text-ink-900">{formatMoney(terms.netPerDraw)}</p>
-          <p className="mt-1 text-[14px] text-ink-500">
-            {terms.feePerDraw > 0 ? `each draw, after ${formatMoney(terms.feePerDraw)} fee` : 'each draw'}
-          </p>
-        </div>
-        {!allLocked && (
-          <Button size="sm" variant={reordering ? 'primary' : 'secondary'} onClick={() => setReordering((v) => !v)} aria-pressed={reordering}>
-            {reordering ? 'Done' : 'Reorder'}
-          </Button>
-        )}
+      <PageHead
+        title="Draws"
+        sub={
+          <>
+            {paidCount} of {plural(schedule.length, 'draw')} paid
+            {perMonth !== 1 && (Number.isInteger(perMonth) ? `, ${perMonth} a month` : `, spread over ${plural(partner.term_months - skipped.length, 'month')}`)}
+            {gaps.length > 0 && `, ${plural(gaps.length, 'month')} with no draw`}
+          </>
+        }
+        right={
+          !allLocked && (
+            <Button size="sm" variant={reordering ? 'primary' : 'secondary'} onClick={() => setReordering((v) => !v)} aria-pressed={reordering}>
+              {reordering ? 'Done' : 'Reorder'}
+            </Button>
+          )
+        }
+      />
+      <div className="panel num mb-3 flex items-baseline justify-between gap-3 px-5 py-4">
+        <span className="text-[15px] text-ink-500">Each draw{terms.feePerDraw > 0 && `, after your ${formatMoney(terms.feePerDraw)} fee`}</span>
+        <span className="fig shrink-0 text-[20px] text-ink-900">{formatMoney(terms.netPerDraw)}</span>
       </div>
-      <p className="num mt-4 pb-2.5 text-[14px] text-ink-500">
-        {paidCount} of {plural(schedule.length, 'draw')} paid
-        {perMonth !== 1 && (Number.isInteger(perMonth) ? `, ${perMonth} a month` : `, spread over ${plural(partner.term_months - skipped.length, 'month')}`)}
-        {gaps.length > 0 && `, ${plural(gaps.length, 'month')} with no draw`}
-      </p>
 
       {reordering && (
         <Note className="animate-fade mb-4">
           Use the arrows to swap neighbours, or tap a name to move that draw anywhere. Paid draws stay put, and two half hands sharing a draw move
           together.
-          <Button size="sm" variant="secondary" onClick={shuffle} loading={saving} className="mt-3 flex">
+          <Button size="sm" variant="secondary" onClick={shuffle} loading={saving} className="mt-3 !flex">
             <Icon name="shuffle" size={17} /> Draw lots
           </Button>
         </Note>
@@ -126,7 +129,7 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
         </Note>
       )}
 
-      <ol className="panel stagger px-3.5 py-1.5">
+      <ol className="cards">
         {schedule.map((slot, i) => {
           const isNow = !slot.done && slot.period === summary.rawPeriod
           const overdue = !slot.done && slot.period < summary.rawPeriod
@@ -136,9 +139,9 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
               {gapsBefore(i).map((m) => (
                 <NoDrawRow key={`gap-${m}`} startDate={partner.start_date} period={m} chosen={skipped.includes(m)} />
               ))}
-              <li className="group flex gap-3">
-                <MonthMark startDate={partner.start_date} period={slot.period} state={slot.done ? 'done' : isNow || overdue ? 'due' : 'open'} />
-                <div className="min-w-0 flex-1 space-y-4 border-b border-line-soft py-3.5 group-last:border-0">
+              <li className="flex items-start gap-3 p-2.5 pr-3.5">
+                <MonthTile startDate={partner.start_date} period={slot.period} tone={slot.done ? 'done' : isNow || overdue ? 'now' : 'plain'} />
+                <div className="min-w-0 flex-1 space-y-2 self-center">
                   {slot.shares.map((share) => (
                     <ShareRow
                       key={`${share.memberId}-${share.handNo}`}
@@ -154,11 +157,11 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
                   ))}
                 </div>
                 {reordering && !slot.locked && (
-                  <div className="-ml-3 flex items-center border-b border-line-soft group-last:border-0">
+                  <div className="-ml-3 flex items-center self-center">
                     <IconButton label={`Move ${who} earlier`} disabled={saving || !canSwap(i, i - 1)} onClick={() => saveOrder(moveSlot(order, i, i - 1), 'Order updated')}>
                       <Icon name="arrow-up" size={22} />
                     </IconButton>
-                    <IconButton label={`Move ${who} later`} disabled={saving || !canSwap(i, i + 1)} onClick={() => saveOrder(moveSlot(order, i, i + 1), 'Order updated')} className="-ml-1.5 -mr-2.5">
+                    <IconButton label={`Move ${who} later`} disabled={saving || !canSwap(i, i + 1)} onClick={() => saveOrder(moveSlot(order, i, i + 1), 'Order updated')} className="-ml-1.5 -mr-1.5">
                       <Icon name="chevron-down" size={22} />
                     </IconButton>
                   </div>
@@ -199,31 +202,16 @@ export function DrawsTab({ ctx, onPay }: { ctx: PartnerCtx; onPay: (share: DrawS
   )
 }
 
-/** The month, and its stretch of the line down the cycle that everyone drawing hangs on (see ShareRow). */
-function MonthMark({ startDate, period, state }: { startDate: string; period: number; state: 'done' | 'due' | 'open' | 'none' }) {
+function MonthTile({ startDate, period, tone }: { startDate: string; period: number; tone: 'plain' | 'now' | 'done' }) {
   const [mon, yr] = periodLabel(startDate, period).split(' ')
-  return (
-    <>
-      <div className={`num w-[2.6rem] shrink-0 text-[14px] leading-[1.45] ${state === 'none' ? 'py-2.5' : 'py-3.5'}`}>
-        <span className={`block ${state === 'none' ? 'text-ink-500' : 'font-semibold text-ink-900'}`}>{mon}</span>
-        {state !== 'none' && <span className="block text-ink-500">{yr}</span>}
-      </div>
-      <div className="relative flex w-10 shrink-0 flex-col items-center" aria-hidden>
-        <span className="absolute inset-y-0 w-0.5 bg-line group-first:top-6 group-last:bottom-auto group-last:h-6" />
-        {state === 'none' && <span className="relative mt-4 h-2.5 w-2.5 rounded-full border-2 border-line bg-well" />}
-      </div>
-    </>
-  )
+  return <DateTile top={mon} bottom={yr} tone={tone} />
 }
 
-/** A month where everyone pays and nobody draws. */
+/** A month where everyone pays and nobody draws: an empty seat in the list. */
 function NoDrawRow({ startDate, period, chosen }: { startDate: string; period: number; chosen: boolean }) {
   return (
-    <li className="group flex gap-3">
-      <MonthMark startDate={startDate} period={period} state="none" />
-      <p className="min-w-0 flex-1 border-b border-line-soft py-2.5 text-[14px] text-ink-500 group-last:border-0">
-        No draw, everyone still pays{chosen ? '' : ' (draws are spread out)'}
-      </p>
+    <li className="!bg-transparent px-4 py-3 text-center text-[14.5px] text-ink-500 outline-dashed outline-[1.5px] -outline-offset-1 outline-line">
+      No draw in {periodLabel(startDate, period).split(' ')[0]}, everyone still pays{chosen ? '' : ' (draws are spread out)'}
     </li>
   )
 }
@@ -251,7 +239,7 @@ function ShareRow({
   const multi = Number(member.hands) > 1
   const text = (
     <>
-      <span className="block font-medium text-ink-900">{member.name}</span>
+      <span className="block font-semibold text-ink-900">{member.name}</span>
       <span className="num block text-[14px] text-ink-500">
         {share.payout ? (
           <>
@@ -268,15 +256,7 @@ function ShareRow({
   )
   return (
     // Wraps on narrow phones: a seven-figure draw and its button don't fit on one line.
-    <div className="relative flex min-h-[2.6rem] flex-wrap items-center gap-x-3 gap-y-1.5">
-      {/* On the line in the column to the left, level with its own row. */}
-      <Avatar
-        id={member.id}
-        name={member.name}
-        size={36}
-        done={!!share.payout}
-        className={`!absolute -left-[50px] top-0 ring-2 ${share.payout ? 'ring-brand-600' : status ? 'ring-accent-500' : 'ring-transparent'}`}
-      />
+    <div className="flex min-h-[2.75rem] flex-wrap items-center gap-x-3 gap-y-1.5">
       {onMove ? (
         <button type="button" onClick={onMove} aria-label={`Move ${member.name}’s draw`} className="tap min-w-[6.5rem] flex-1 text-left">
           {text}
@@ -285,11 +265,11 @@ function ShareRow({
         <div className="min-w-[6.5rem] flex-1">{text}</div>
       )}
       {reordering ? null : share.payout ? (
-        <IconButton label={`Void ${member.name}’s payout`} onClick={onVoid} className="-mr-2.5 !text-ink-400">
+        <IconButton label={`Void ${member.name}’s payout`} onClick={onVoid} className="-mr-2 !text-ink-400">
           <Icon name="undo" size={18} />
         </IconButton>
       ) : (
-        <Button size="sm" variant={status ? 'accent' : 'ghost'} onClick={onPay} aria-label={`Pay out ${member.name} (${formatMoney(share.net)})`} className={status ? '' : '-mr-3.5'}>
+        <Button size="sm" variant={status ? 'accent' : 'secondary'} onClick={onPay} aria-label={`Pay out ${member.name} (${formatMoney(share.net)})`}>
           Pay out
         </Button>
       )}

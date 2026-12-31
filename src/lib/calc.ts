@@ -744,3 +744,201 @@ export function shuffleUnpaid(schedule: DrawSlot[], random: () => number = Math.
   }
   return order
 }
+
+// ─── The whole cycle at a glance ────────────────────────────────────────────
+
+export interface CycleMonth {
+  period: number
+  due: number
+  /** What's in for this month, counting nobody for more than their share. */
+  paid: number
+  /** paid ÷ due, 0 to 1. */
+  share: number
+  paidCount: number
+  memberCount: number
+  draws: DrawShare[]
+}
+
+/** Every month of the cycle: how much of it is in, and who draws. */
+export function cycleMonths(partner: Partner, members: Member[], contributions: Contribution[], summary: PartnerSummary): CycleMonth[] {
+  return Array.from({ length: partner.term_months }, (_, i) => {
+    const period = i + 1
+    const rows = periodRows(partner, members, contributions, period)
+    const due = sumCents(rows, (r) => r.due)
+    const paid = sumCents(rows, (r) => Math.min(r.paid, r.due))
+    return {
+      period,
+      due: dollars(due),
+      paid: dollars(paid),
+      share: due > 0 ? paid / due : 0,
+      paidCount: rows.filter((r) => r.status === 'paid').length,
+      memberCount: rows.length,
+      draws: summary.schedule.filter((s) => s.period === period).flatMap((s) => s.shares),
+    }
+  })
+}
+
+/**
+ * How one member stands for one month:
+ * paid; part = some of it is in and the rest is owed; due = this month's, not in
+ * yet; missed = an earlier month's, still owed; covered = not paid for this
+ * month, but money paid for other months makes up for it; later = not started.
+ */
+export type CellState = 'paid' | 'part' | 'due' | 'missed' | 'covered' | 'later'
+
+export interface GridCell {
+  period: number
+  state: CellState
+  due: number
+  paid: number
+}
+
+export interface GridRow {
+  member: Member
+  cells: GridCell[]
+}
+
+/** Members down the side, months across: who has paid what. `rawPeriod` is the month it is now (see rawCurrentPeriod). */
+export function paymentGrid(partner: Partner, members: Member[], contributions: Contribution[], rawPeriod: number): GridRow[] {
+  const T = partner.term_months
+  const byMember = new Map<string, GridCell[]>()
+  const order: Member[] = []
+  const owes = new Map<string, Set<number>>()
+  for (let period = 1; period <= T; period++) {
+    for (const r of periodRows(partner, members, contributions, period)) {
+      const id = r.member.id
+      if (!byMember.has(id)) {
+        byMember.set(id, [])
+        order.push(r.member)
+        owes.set(id, new Set(arrearsByPeriod(partner, members, contributions, id, Math.max(0, rawPeriod)).map((a) => a.period)))
+      }
+      let state: CellState
+      if (r.status === 'paid') state = 'paid'
+      else if (period > rawPeriod) state = r.status === 'partial' ? 'part' : 'later'
+      else if (!owes.get(id)!.has(period)) state = 'covered'
+      else if (r.status === 'partial') state = 'part'
+      else state = period === rawPeriod ? 'due' : 'missed'
+      byMember.get(id)!.push({ period, state, due: r.due, paid: r.paid })
+    }
+  }
+  return order.map((member) => ({ member, cells: byMember.get(member.id)! }))
+}
+
+export interface PotMonth {
+  period: number
+  state: 'past' | 'now' | 'ahead'
+  /** Money that actually came in and went out, by the day it moved. */
+  in: number
+  out: number
+  /** Still expected, if everyone pays up and every draw is paid in its month. */
+  toCome: number
+  toPay: number
+  /** The pot at the end of the month: what it was for past months, what's expected from this one on. */
+  balance: number
+}
+
+export interface PotTimeline {
+  months: PotMonth[]
+  /** The deepest the expected pot goes below zero from here on, and when. Null when it never does. */
+  short: { period: number; amount: number } | null
+}
+
+/**
+ * The pot month by month. Past months are what happened, by the date money
+ * moved, so the running total up to today is exactly `summary.pot`. From this
+ * month on it assumes everyone pays: arrears are expected this month, then each
+ * month's dues (less anything already paid ahead), and draws go out on time.
+ */
+export function potTimeline(partner: Partner, allContributions: Contribution[], allPayouts: Payout[], summary: PartnerSummary): PotTimeline {
+  const T = partner.term_months
+  const now = summary.status === 'upcoming' ? 0 : summary.period
+  // Money dated before the first month or after today's belongs with the nearest one.
+  const monthOf = (iso: string) => {
+    const { y, m, d } = parseIsoDate(iso)
+    return Math.min(Math.max(rawCurrentPeriod(partner.start_date, new Date(y, m, d)), 1), now)
+  }
+  const cameIn = groupBy(allContributions.filter(isLive), (c) => String(monthOf(c.paid_on)))
+  const wentOut = groupBy(allPayouts.filter(isLive), (p) => String(monthOf(p.paid_on)))
+  const open = summary.schedule.flatMap((s) => s.shares).filter((s) => !s.payout)
+  // What each member must still pay to be square at the end of month m.
+  const needed = (m: number) =>
+    m < Math.max(now, 1) ? 0 : summary.members.reduce((n, x) => n + Math.max(0, toCents(x.monthlyDue) * m - toCents(x.paid)), 0)
+
+  // Before the cycle starts, anything already paid is simply in the pot.
+  let balance = sumCents(cameIn.get('0') ?? [], (c) => c.amount) - sumCents(wentOut.get('0') ?? [], (p) => p.gross)
+  let short: PotTimeline['short'] = null
+  const months = Array.from({ length: T }, (_, i): PotMonth => {
+    const period = i + 1
+    const inC = sumCents(cameIn.get(String(period)) ?? [], (c) => c.amount)
+    const outC = sumCents(wentOut.get(String(period)) ?? [], (p) => p.gross)
+    const toCome = period < now ? 0 : needed(period) - needed(period - 1)
+    const toPay = period < now ? 0 : sumCents(open.filter((s) => (period === now ? s.period <= now : s.period === period)), (s) => s.gross)
+    balance += inC - outC + toCome - toPay
+    // A cent or two of half-hand rounding isn't a shortfall.
+    if (period >= now && balance < -100 && (!short || -balance > toCents(short.amount))) short = { period, amount: dollars(-balance) }
+    return {
+      period,
+      state: period < now ? 'past' : period === now ? 'now' : 'ahead',
+      in: dollars(inC),
+      out: dollars(outC),
+      toCome: dollars(toCome),
+      toPay: dollars(toPay),
+      balance: dollars(balance),
+    }
+  })
+  return { months, short }
+}
+
+// ─── What to do next ────────────────────────────────────────────────────────
+
+/**
+ * The one thing most worth doing now.
+ * draw: a draw is due and the pot can cover it (or nobody owes, so waiting won't help).
+ * collect: members owe; `waiting` is a due draw the pot can't cover until they pay.
+ */
+export type NowTask =
+  | { kind: 'empty' }
+  | { kind: 'draw'; share: DrawShare; overdue: boolean }
+  | { kind: 'collect'; behind: MemberSummary[]; waiting: DrawShare | null }
+  | { kind: 'finished' }
+  | { kind: 'upcoming' }
+  | { kind: 'clear' }
+
+export function nowTask(summary: PartnerSummary): NowTask {
+  if (summary.members.length === 0) return { kind: 'empty' }
+  const next = summary.nextDraw
+  const share = next && next.period <= summary.rawPeriod ? next.shares.find((s) => !s.payout) : undefined
+  const behind = summary.members
+    .filter((m) => m.behind > 0)
+    .sort((a, b) => Number(b.risk === 'high') - Number(a.risk === 'high') || b.behind - a.behind)
+  if (share) {
+    // Their own arrears can come out of the draw itself.
+    const owes = summary.members.find((m) => m.member.id === share.memberId)?.behind ?? 0
+    const covered = toCents(summary.pot) + toCents(owes) >= toCents(share.gross)
+    if (covered || behind.length === 0) return { kind: 'draw', share, overdue: share.period < summary.rawPeriod }
+  }
+  if (behind.length > 0) return { kind: 'collect', behind, waiting: share ?? null }
+  if (summary.status === 'complete') return { kind: 'finished' }
+  return { kind: summary.status === 'upcoming' ? 'upcoming' : 'clear' }
+}
+
+export interface NextPayment {
+  member: Member
+  /** The month their next payment goes to: the oldest one they owe, else the first not fully paid. */
+  period: number
+  remaining: number
+  /** It's for a month that has already started. */
+  owed: boolean
+}
+
+/** Whose money to expect next, and for which month: those who owe first. Members paid up for the whole cycle are left out. */
+export function nextPayments(partner: Partner, members: Member[], contributions: Contribution[], summary: PartnerSummary): NextPayment[] {
+  const out: NextPayment[] = []
+  for (const row of paymentGrid(partner, members, contributions, summary.rawPeriod)) {
+    const cell =
+      row.cells.find((c) => c.period <= summary.rawPeriod && (c.state === 'part' || c.state === 'due' || c.state === 'missed')) ??
+      row.cells.find((c) => c.period > summary.rawPeriod && c.state !== 'paid')
+    if (cell) out.push({ member: row.member, period: cell.period, remaining: dollars(toCents(cell.due) - toCents(cell.paid)), owed: cell.period <= summary.rawPeriod })
+  }
+  return out.sort((a, b) => Number(b.owed) - Number(a.owed) || a.period - b.period)
+}

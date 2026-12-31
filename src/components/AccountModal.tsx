@@ -98,14 +98,14 @@ export function AccountModal({ open, onClose, name }: { open: boolean; onClose: 
 
   return (
     <Modal open={open} onClose={onClose} title={name} subtitle={session?.user.email}>
-      <Field label="Appearance" group hint={theme.pref === 'system' ? 'Dusk when your phone is in dark mode, light when it isn’t.' : undefined}>
+      <Field label="Appearance" group hint={theme.pref === 'system' ? 'Dark when your phone is in dark mode, light when it isn’t.' : undefined}>
         <Segmented
           label="Appearance"
           value={theme.pref}
           onChange={(v: ThemePref) => theme.choose(v)}
           options={[
-            { value: 'dark', label: 'Dusk' },
             { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
             { value: 'system', label: 'Auto' },
           ]}
         />

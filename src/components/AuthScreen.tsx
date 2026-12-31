@@ -49,7 +49,7 @@ export function AuthScreen() {
           displayName: displayName.trim(),
         })
         if (needsConfirmation) {
-          toast('Account created — check your email to confirm, then sign in.', 'info')
+          toast('Account created. Check your email to confirm, then sign in.', 'info')
           setMode('signin')
         } else {
           toast('Welcome! Your account is ready.', 'success')
@@ -112,32 +112,30 @@ export function AuthScreen() {
   )
 }
 
-const seats: { tint: string; icon: IconName }[] = [
-  { tint: 'bg-tint-sky', icon: 'coins' },
-  { tint: 'bg-tint-lilac', icon: 'check' },
-  { tint: 'bg-tint-salmon', icon: 'clock' },
-  { tint: 'bg-tint-butter', icon: 'draw' },
+const seats: { icon: IconName; text: string }[] = [
+  { icon: 'coins', text: 'Every payment ticked off' },
+  { icon: 'calendar', text: 'Every month in view' },
+  { icon: 'draw', text: 'Every draw in order' },
 ]
 
-/** The bright card with the circle's seats hanging off it, and whatever's needed to get in underneath. */
+/** The framed card that says what this is, and whatever's needed to get in underneath. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:justify-center">
-      <div className="card flex h-[14rem] shrink-0 animate-rise flex-col justify-between p-6 pr-[112px]">
-        <Logo size={48} />
-        <div>
-          <h1 className="title text-[30px] !text-card-ink">Partner Ledger</h1>
-          <p className="mt-1.5 text-[15px] text-card-ink/80">Every hand, every payment, every draw.</p>
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] sm:justify-center">
+      <div className="card shrink-0 animate-rise">
+        <div className="card-in px-6 pb-4 pt-6">
+          <Logo size={48} />
+          <h1 className="title mt-5 text-[30px]">Partner Ledger</h1>
+          <ul className="stagger mt-3">
+            {seats.map((s) => (
+              <li key={s.icon} className="flex h-10 items-center gap-3 text-[16px] text-ink-600">
+                <Icon name={s.icon} size={20} className="text-brand-600" /> {s.text}
+              </li>
+            ))}
+          </ul>
         </div>
-        <span className="stagger absolute -bottom-6 right-6 flex w-[66px] flex-col items-center rounded-[26px] bg-white py-3 shadow-pop" aria-hidden>
-          {seats.map((s, i) => (
-            <span key={s.icon} className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-white text-tint-ink ${s.tint} ${i ? '-mt-1.5' : ''}`}>
-              <Icon name={s.icon} size={19} />
-            </span>
-          ))}
-        </span>
       </div>
-      <div className="mt-12">{children}</div>
+      <div className="mt-8">{children}</div>
     </div>
   )
 }

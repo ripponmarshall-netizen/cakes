@@ -18,7 +18,8 @@ interface ToastItem {
 }
 
 interface ToastContextValue {
-  toast: (message: string, tone?: ToastTone, opts?: { actions?: ToastAction[] }) => void
+  /** Shows a message and returns a function that takes it away early. */
+  toast: (message: string, tone?: ToastTone, opts?: { actions?: ToastAction[] }) => () => void
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined)
@@ -41,6 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setItems((prev) => [...prev.slice(-2), { id, message: tone === 'error' ? friendlyError(message) : message, tone, actions, leaving: false }])
       // Long enough to read and reach for Undo.
       timers.current.set(id, setTimeout(() => dismiss(id), actions.length ? 8000 : tone === 'error' ? 5200 : 3200))
+      return () => dismiss(id)
     },
     [dismiss],
   )
@@ -58,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             onClick={() => dismiss(t.id)}
-            className={`pointer-events-auto flex w-full max-w-md cursor-pointer items-center gap-3 rounded-2xl py-2.5 pl-5 text-[15px] font-medium shadow-pop ${
+            className={`pointer-events-auto flex w-full max-w-md cursor-pointer items-center gap-3 rounded-full py-2 pl-5 text-[15px] font-medium shadow-pop ${
               t.tone === 'error' ? 'bg-rose-600 text-canvas' : 'bg-ink-900 text-canvas'
             } ${t.actions.length ? 'pr-3' : 'pr-5'} ${t.leaving ? 'animate-fade-out' : 'animate-toast-in'}`}
           >
