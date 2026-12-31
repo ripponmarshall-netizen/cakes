@@ -33,6 +33,11 @@ members don't need accounts.
   cover them (as long as everyone pays).
 - **In the pot** = everything collected − every draw and refund paid out (gross).
   **Should be** = what the pot would hold if nobody were behind.
+- The pot **month by month** counts each payment and draw in the month it was
+  for, not the day it was typed in. Money already in for later months counts in
+  the current one.
+- **Paying for several months at once** under one month settles the others too:
+  what's over the top of a month fills their other months, oldest gap first.
 - **At risk** = for each member who has drawn: what they drew (gross) minus what
   they've paid in. That's what the group loses if they stop paying now. Flagged
   red when they're also behind.

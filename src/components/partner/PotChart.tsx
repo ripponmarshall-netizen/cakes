@@ -16,9 +16,10 @@ const FLOW = 26 // the tallest money-in or money-out bar
 const W = 100 // the plot is drawn in percent across, pixels down
 
 /**
- * The pot month by month. On top, what it held at the end of each month, solid
- * for what happened and dashed for what's expected if everyone pays. Under it,
- * money in (up) and out (down) on their own shared scale. Tap a month to read it.
+ * The pot month by month. On top, what it holds once each month's payments and
+ * draws are counted: solid for what's recorded, dashed for what's expected if
+ * everyone pays. Under it, money in (up) and out (down) on their own shared
+ * scale. Tap a month to read it.
  */
 export function PotChart({ ctx }: { ctx: PartnerCtx }) {
   const { partner, contributions, payouts, summary } = ctx
@@ -51,7 +52,7 @@ export function PotChart({ ctx }: { ctx: PartnerCtx }) {
       <div className="num flex items-end justify-between gap-3" aria-live="polite">
         <div className="min-w-0">
           <p className="text-[13.5px] text-ink-500">
-            {at.state === 'past' ? `End of ${periodLabel(partner.start_date, at.period)}` : at.state === 'now' ? `${periodLabel(partner.start_date, at.period)}, so far` : `${periodLabel(partner.start_date, at.period)}, expected`}
+            {at.state === 'past' ? `After ${periodLabel(partner.start_date, at.period)}` : at.state === 'now' ? `${periodLabel(partner.start_date, at.period)}, so far` : `${periodLabel(partner.start_date, at.period)}, expected`}
           </p>
           <p className={`fig mt-0.5 text-[19px] ${held(at) < 0 ? 'text-rose-600' : 'text-ink-900'}`}>{formatMoney(held(at))}</p>
         </div>
